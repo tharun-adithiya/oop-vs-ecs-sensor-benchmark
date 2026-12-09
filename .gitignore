@@ -1,0 +1,31 @@
+# CMake & Build Artifacts
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+Makefile
+cmake_install.cmake
+_deps/
+
+# Compiled Binaries & Object Files
+*.o
+*.obj
+*.a
+*.so
+*.out
+sensor_bench
+
+# Benchmark Outputs & Profiling Data
+*.csv
+perf.data
+perf.data.old
+*.svg
+*.png
+
+# Editor & IDE Files
+.vscode/
+.cache/
+.idea/
+*.swp
+*~
