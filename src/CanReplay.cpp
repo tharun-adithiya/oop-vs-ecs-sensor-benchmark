@@ -57,7 +57,6 @@ std::vector<CanFrame> generate_synthetic_can_trace(uint32_t num_sensors, uint32_
     for (uint32_t i = 0; i < num_frames; ++i) {
         CanFrame f{};
         f.timestamp_ns = current_ns;
-        // Standard 11-bit/29-bit CAN ID mapping cleanly to sensor index
         f.can_id = 0x100 + sensor_dist(rng);
         f.dlc    = 8;
 
@@ -66,7 +65,7 @@ std::vector<CanFrame> generate_synthetic_can_trace(uint32_t num_sensors, uint32_
         f.data[2] = flag_dist(rng);
 
         frames.push_back(f);
-        current_ns += 50'000ULL; // 20 kHz synthetic bus cadence
+        current_ns += 50'000ULL;
     }
 
     return frames;

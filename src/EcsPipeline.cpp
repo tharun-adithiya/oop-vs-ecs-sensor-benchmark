@@ -8,20 +8,13 @@ namespace bench {
 
 namespace {
 
-// Compact 32-byte hot component: 2 entities fit cleanly in a single 64-byte cache line
-struct HotSignalComponent {
-    float    alpha          = 0.15f;
-    float    filtered_value = 0.0f;
-    float    peak_value     = 0.0f;
-    uint32_t update_count   = 0;
-    uint64_t last_ts_ns     = 0;
-    uint8_t  status_flags   = 0;
-};
-
-// Isolated cold component: never touched in the real-time ingestion loop
 struct ColdDiagnosticComponent {
     uint32_t     sensor_id = 0;
     ColdMetadata meta{};
+};
+
+struct AlertStateComponent {
+    uint32_t triggered_tick = 0;
 };
 
 class EcsEnttPipeline final : public ISensorPipeline {
@@ -37,7 +30,7 @@ public:
             entt::entity e = registry_.create();
             entities_[i]   = e;
 
-            registry_.emplace<HotSignalComponent>(e);
+            registry_.emplace<HotSensorRecord>(e);
 
             auto& cold     = registry_.emplace<ColdDiagnosticComponent>(e);
             cold.sensor_id = i;
@@ -51,13 +44,13 @@ public:
 
     void process_batch(const std::vector<CanFrame>& frames) override {
         const auto count = static_cast<uint32_t>(entities_.size());
-        auto view = registry_.view<HotSignalComponent>();
+        auto view        = registry_.view<HotSignalComponentAlias>();
 
         for (const auto& frame : frames) {
             DecodedSample s = decode_can_frame(frame, count);
             if (s.valid) {
                 entt::entity target = entities_[s.sensor_idx];
-                auto& hot = view.get<HotSignalComponent>(target);
+                auto& hot           = view.get<HotSensorRecord>(target);
 
                 compute_sensor_step(
                     s.raw_value, s.status_flags, frame.timestamp_ns, hot.alpha,
@@ -68,15 +61,69 @@ public:
         }
     }
 
+    void run_fusion_tick(uint64_t now_ns, uint64_t timeout_ns) override {
+        auto& pool = registry_.storage<HotSensorRecord>();
+        for (auto& hot : pool) {
+            compute_fusion_tick_step(
+                hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                hot.update_count, hot.status_flags, hot.fused_value, now_ns, timeout_ns
+            );
+        }
+    }
+
+    void run_branch_heavy_tick(uint64_t now_ns) override {
+        auto& pool = registry_.storage<HotSensorRecord>();
+        for (auto& hot : pool) {
+            compute_branch_heavy_step(hot, now_ns);
+        }
+    }
+
+    uint64_t run_churn_tick(uint32_t churn_percent, uint32_t tick_idx) override {
+        const auto count = static_cast<uint32_t>(entities_.size());
+        auto& hot_pool   = registry_.storage<HotSensorRecord>();
+
+        for (uint32_t i = 0; i < count; ++i) {
+            if (should_toggle_alert(i, tick_idx, churn_percent)) {
+                entt::entity e = entities_[i];
+                auto& hot      = hot_pool.get(e);
+                if ((hot.status_flags & 0x40u) == 0u) {
+                    hot.status_flags |= 0x40u;
+                    registry_.emplace<AlertStateComponent>(e, AlertStateComponent{tick_idx});
+                } else {
+                    hot.status_flags &= static_cast<uint8_t>(~0x40u);
+                    registry_.remove<AlertStateComponent>(e);
+                }
+            }
+        }
+
+        uint64_t checksum = 0;
+        auto alert_view   = registry_.view<AlertStateComponent, HotSensorRecord>();
+        for (auto [e, alert, hot] : alert_view.each()) {
+            (void)e;
+            (void)alert;
+            checksum += hot.update_count;
+        }
+        return checksum;
+    }
+
     float get_filtered_value(uint32_t sensor_idx) const override {
-        return registry_.get<HotSignalComponent>(entities_.at(sensor_idx)).filtered_value;
+        return registry_.get<HotSensorRecord>(entities_.at(sensor_idx)).filtered_value;
+    }
+
+    float get_fused_value(uint32_t sensor_idx) const override {
+        return registry_.get<HotSensorRecord>(entities_.at(sensor_idx)).fused_value;
     }
 
     uint32_t get_update_count(uint32_t sensor_idx) const override {
-        return registry_.get<HotSignalComponent>(entities_.at(sensor_idx)).update_count;
+        return registry_.get<HotSensorRecord>(entities_.at(sensor_idx)).update_count;
+    }
+
+    uint8_t get_status_flags(uint32_t sensor_idx) const override {
+        return registry_.get<HotSensorRecord>(entities_.at(sensor_idx)).status_flags;
     }
 
 private:
+    using HotSignalComponentAlias = HotSensorRecord;
     entt::registry            registry_;
     std::vector<entt::entity> entities_;
 };
