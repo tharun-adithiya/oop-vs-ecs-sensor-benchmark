@@ -1,9 +1,9 @@
 #include "SensorCommon.hpp"
+#include "bench/Verification.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <new>
@@ -25,46 +25,6 @@ static volatile float    g_sink_f   = 0.0f;
 static volatile uint64_t g_sink_u64 = 0;
 
 namespace {
-
-bool verify_equivalence(
-    bench::ISensorPipeline& baseline,
-    bench::ISensorPipeline& candidate,
-    uint32_t num_sensors,
-    const std::vector<bench::CanFrame>& trace
-) {
-    baseline.init(num_sensors);
-    candidate.init(num_sensors);
-
-    baseline.process_batch(trace);
-    candidate.process_batch(trace);
-
-    const uint64_t now_ns     = trace.empty() ? 2'000'000'000ULL : trace.back().timestamp_ns + 500'000ULL;
-    const uint64_t timeout_ns = 1'000'000ULL;
-
-    baseline.run_fusion_tick(now_ns, timeout_ns);
-    candidate.run_fusion_tick(now_ns, timeout_ns);
-
-    baseline.run_branch_heavy_tick(now_ns);
-    candidate.run_branch_heavy_tick(now_ns);
-
-    uint64_t base_chk = baseline.run_churn_tick(20, 7);
-    uint64_t cand_chk = candidate.run_churn_tick(20, 7);
-    if (base_chk != cand_chk) {
-        std::cerr << "[FAIL] Churn checksum mismatch: " << base_chk << " vs " << cand_chk << "\n";
-        return false;
-    }
-
-    for (uint32_t i = 0; i < num_sensors; ++i) {
-        if (baseline.get_update_count(i) != candidate.get_update_count(i) ||
-            baseline.get_status_flags(i) != candidate.get_status_flags(i) ||
-            std::fabs(baseline.get_filtered_value(i) - candidate.get_filtered_value(i)) > 1e-6f ||
-            std::fabs(baseline.get_fused_value(i) - candidate.get_fused_value(i)) > 1e-6f) {
-            std::cerr << "[FAIL] State mismatch at sensor " << i << "\n";
-            return false;
-        }
-    }
-    return true;
-}
 
 struct BenchStats {
     double   p50_ns;
@@ -167,9 +127,9 @@ int main(int argc, char** argv) {
             auto p_split = bench::make_oop_hot_cold_pipeline();
             auto p_ecs   = bench::make_ecs_entt_pipeline();
 
-            if (!verify_equivalence(*p_encap, *p_poly, n, trace) ||
-                !verify_equivalence(*p_encap, *p_split, n, trace) ||
-                !verify_equivalence(*p_encap, *p_ecs, n, trace)) {
+            if (!bench::verify_equivalence(*p_encap, *p_poly, n, trace) ||
+                !bench::verify_equivalence(*p_encap, *p_split, n, trace) ||
+                !bench::verify_equivalence(*p_encap, *p_ecs, n, trace)) {
                 std::cerr << "Equivalence failed at N=" << n << "\n";
                 return 1;
             }
@@ -229,9 +189,9 @@ int main(int argc, char** argv) {
         auto p_split  = bench::make_oop_hot_cold_pipeline();
         auto p_ecs    = bench::make_ecs_entt_pipeline();
 
-        if (!verify_equivalence(*p_encap, *p_poly, n, trace) ||
-            !verify_equivalence(*p_encap, *p_split, n, trace) ||
-            !verify_equivalence(*p_encap, *p_ecs, n, trace)) {
+        if (!bench::verify_equivalence(*p_encap, *p_poly, n, trace) ||
+            !bench::verify_equivalence(*p_encap, *p_split, n, trace) ||
+            !bench::verify_equivalence(*p_encap, *p_ecs, n, trace)) {
             std::cerr << "Equivalence failed at N=" << n << "\n";
             return 1;
         }
