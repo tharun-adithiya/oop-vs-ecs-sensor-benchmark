@@ -1,7 +1,10 @@
 #include "SensorCommon.hpp"
+#include "bench/ChurnSchedule.hpp"
+#include "bench/SignalTable.hpp"
 #include <entt/entt.hpp>
 
 #include <cstdio>
+#include <stdexcept>
 #include <vector>
 
 namespace bench {
@@ -17,40 +20,49 @@ struct AlertStateComponent {
     uint32_t triggered_tick = 0;
 };
 
+enum class EcsChurnMode {
+    TagAddRemove,
+    FlagOnly,
+    OwningGroup
+};
+
+template <EcsChurnMode Mode>
 class EcsEnttPipeline final : public ISensorPipeline {
 public:
-    const char* name() const noexcept override { return "ECS_EnTT"; }
+    const char* name() const noexcept override {
+        if constexpr (Mode == EcsChurnMode::TagAddRemove) return "ECS_EnTT";
+        if constexpr (Mode == EcsChurnMode::FlagOnly)     return "ECS_EnTT_FlagOnly";
+        if constexpr (Mode == EcsChurnMode::OwningGroup)  return "ECS_EnTT_OwningGroup";
+    }
+
+    const char* display_name() const noexcept override {
+        if constexpr (Mode == EcsChurnMode::TagAddRemove) return "ECS (EnTT Tag)";
+        if constexpr (Mode == EcsChurnMode::FlagOnly)     return "ECS (EnTT Flag-Only)";
+        if constexpr (Mode == EcsChurnMode::OwningGroup)  return "ECS (EnTT Owning Group)";
+    }
 
     void init(uint32_t num_sensors) override {
-        registry_.clear();
-        entities_.clear();
-        entities_.resize(num_sensors);
+        use_table_ = false;
+        init_entities(num_sensors);
+    }
 
-        for (uint32_t i = 0; i < num_sensors; ++i) {
-            entt::entity e = registry_.create();
-            entities_[i]   = e;
-
-            registry_.emplace<HotSensorRecord>(e);
-
-            auto& cold     = registry_.emplace<ColdDiagnosticComponent>(e);
-            cold.sensor_id = i;
-            std::snprintf(cold.meta.hardware_tag, sizeof(cold.meta.hardware_tag), "CAN_SENS_%05u", i);
-            std::snprintf(cold.meta.ecu_source_name, sizeof(cold.meta.ecu_source_name), "ADAS_DOMAIN_CTRL_%u", i % 4);
-            for (int k = 0; k < 16; ++k) {
-                cold.meta.calibration_lut[k] = 1.0f + static_cast<float>(k) * 0.001f;
-            }
-        }
+    void init_with_table(const SignalTable& table) override {
+        table_     = table;
+        use_table_ = true;
+        init_entities(table.size());
     }
 
     void process_batch(const std::vector<CanFrame>& frames) override {
         const auto count = static_cast<uint32_t>(entities_.size());
-        auto view        = registry_.view<HotSignalComponentAlias>();
+        auto view        = registry_.view<HotSensorRecord>();
 
         for (const auto& frame : frames) {
-            DecodedSample s = decode_can_frame(frame, count);
+            const DecodedSample s = use_table_
+                                        ? decode_can_frame(frame, table_)
+                                        : decode_can_frame(frame, count);
             if (s.valid) {
-                entt::entity target = entities_[s.sensor_idx];
-                auto& hot           = view.get<HotSensorRecord>(target);
+                const entt::entity target = entities_[s.sensor_idx];
+                auto& hot = view.get<HotSensorRecord>(target);
 
                 compute_sensor_step(
                     s.raw_value, s.status_flags, frame.timestamp_ns, hot.alpha,
@@ -84,26 +96,86 @@ public:
 
         for (uint32_t i = 0; i < count; ++i) {
             if (should_toggle_alert(i, tick_idx, churn_percent)) {
-                entt::entity e = entities_[i];
-                auto& hot      = hot_pool.get(e);
-                if ((hot.status_flags & 0x40u) == 0u) {
-                    hot.status_flags |= 0x40u;
-                    registry_.emplace<AlertStateComponent>(e, AlertStateComponent{tick_idx});
-                } else {
-                    hot.status_flags &= static_cast<uint8_t>(~0x40u);
-                    registry_.remove<AlertStateComponent>(e);
-                }
+                const entt::entity e = entities_[i];
+                auto& hot = hot_pool.get(e);
+                const bool currently_active = (hot.status_flags & 0x40u) != 0u;
+                set_alert_state(i, !currently_active, tick_idx);
             }
         }
+        return churn_consume_phase();
+    }
 
+    void init_churn_state(uint32_t density_percent, uint64_t seed) override {
+        churn_tick_ = 0;
+        auto& hot_pool = registry_.storage<HotSensorRecord>();
+        for (auto& hot : hot_pool) {
+            hot.status_flags &= static_cast<uint8_t>(~0x40u);
+        }
+        if constexpr (Mode != EcsChurnMode::FlagOnly) {
+            registry_.clear<AlertStateComponent>();
+        }
+
+        churn_.reset(static_cast<uint32_t>(entities_.size()), density_percent, seed, [&](uint32_t idx) {
+            set_alert_state(idx, true, 0u);
+        });
+    }
+
+    void churn_toggle_phase(uint32_t churn_percent) override {
+        const uint32_t tick = ++churn_tick_;
+        churn_.step(
+            churn_percent,
+            [&](uint32_t off_idx) { set_alert_state(off_idx, false, tick); },
+            [&](uint32_t on_idx)  { set_alert_state(on_idx, true, tick); }
+        );
+    }
+
+    uint64_t churn_consume_phase() const override {
         uint64_t checksum = 0;
-        auto alert_view   = registry_.view<AlertStateComponent, HotSensorRecord>();
-        for (auto [e, alert, hot] : alert_view.each()) {
-            (void)e;
-            (void)alert;
-            checksum += hot.update_count;
+        if constexpr (Mode == EcsChurnMode::FlagOnly) {
+            const auto* hot_pool = registry_.storage<HotSensorRecord>();
+            if (hot_pool) {
+                for (const auto& hot : *hot_pool) {
+                    if ((hot.status_flags & 0x40u) != 0u) {
+                        checksum += hot.update_count;
+                    }
+                }
+            }
+        } else if constexpr (Mode == EcsChurnMode::TagAddRemove) {
+            const auto alert_view = registry_.view<const AlertStateComponent, const HotSensorRecord>();
+            for (auto [e, alert, hot] : alert_view.each()) {
+                (void)e;
+                (void)alert;
+                checksum += hot.update_count;
+            }
+        } else if constexpr (Mode == EcsChurnMode::OwningGroup) {
+            // Note: EnTT owning group handles are obtained from non-const registry_
+            auto& reg = const_cast<entt::registry&>(registry_);
+            const auto grp = reg.group<AlertStateComponent, HotSensorRecord>();
+            for (auto [e, alert, hot] : grp.each()) {
+                (void)e;
+                (void)alert;
+                checksum += hot.update_count;
+            }
         }
         return checksum;
+    }
+
+    std::size_t bytes_per_entity() const noexcept override {
+        // entities_ slot (4B) + EnTT entity slot (4B) + Hot (32B + 4B sparse) + Cold (240B + 4B sparse)
+        std::size_t b = sizeof(entt::entity) * 2 + sizeof(HotSensorRecord) +
+                        sizeof(ColdDiagnosticComponent) + sizeof(entt::entity) * 2;
+        if constexpr (Mode != EcsChurnMode::FlagOnly) {
+            b += sizeof(AlertStateComponent) + sizeof(entt::entity);
+        }
+        return b;
+    }
+
+    std::size_t working_set_bytes() const noexcept override {
+        return entities_.size() * bytes_per_entity();
+    }
+
+    std::size_t hot_working_set_bytes() const noexcept override {
+        return entities_.size() * (sizeof(HotSensorRecord) + sizeof(entt::entity));
     }
 
     float get_filtered_value(uint32_t sensor_idx) const override {
@@ -123,15 +195,95 @@ public:
     }
 
 private:
-    using HotSignalComponentAlias = HotSensorRecord;
+    void init_entities(uint32_t num_sensors) {
+        registry_.clear();
+        entities_.clear();
+        entities_.resize(num_sensors);
+
+        registry_.storage<HotSensorRecord>().reserve(num_sensors);
+        registry_.storage<ColdDiagnosticComponent>().reserve(num_sensors);
+
+        for (uint32_t i = 0; i < num_sensors; ++i) {
+            const entt::entity e = registry_.create();
+            entities_[i] = e;
+
+            registry_.emplace<HotSensorRecord>(e);
+
+            auto& cold = registry_.emplace<ColdDiagnosticComponent>(e);
+            cold.sensor_id = i;
+            std::snprintf(cold.meta.hardware_tag, sizeof(cold.meta.hardware_tag), "CAN_SENS_%05u", i);
+            std::snprintf(cold.meta.ecu_source_name, sizeof(cold.meta.ecu_source_name), "ADAS_DOMAIN_CTRL_%u", i % 4);
+            for (int k = 0; k < 16; ++k) {
+                cold.meta.calibration_lut[k] = 1.0f + static_cast<float>(k) * 0.001f;
+            }
+        }
+
+        // Pre-warm AlertStateComponent sparse pages (keeps steady_allocs == 0;
+        // documented in METHODOLOGY.md as hiding allocator latency).
+        if constexpr (Mode != EcsChurnMode::FlagOnly) {
+            auto& alert_pool = registry_.storage<AlertStateComponent>();
+            alert_pool.reserve(num_sensors);
+            for (uint32_t i = 0; i < num_sensors; ++i) {
+                alert_pool.emplace(entities_[i], AlertStateComponent{0u});
+            }
+            alert_pool.clear();
+            if constexpr (Mode == EcsChurnMode::OwningGroup) {
+                (void)registry_.group<AlertStateComponent, HotSensorRecord>();
+            }
+        }
+        churn_tick_ = 0;
+    }
+
+    inline void set_alert_state(uint32_t idx, bool active, uint32_t tick_idx) {
+        const entt::entity e = entities_[idx];
+        auto& hot = registry_.storage<HotSensorRecord>().get(e);
+        if (active) {
+            hot.status_flags |= 0x40u;
+            if constexpr (Mode != EcsChurnMode::FlagOnly) {
+                registry_.emplace<AlertStateComponent>(e, AlertStateComponent{tick_idx});
+            }
+        } else {
+            hot.status_flags &= static_cast<uint8_t>(~0x40u);
+            if constexpr (Mode != EcsChurnMode::FlagOnly) {
+                registry_.remove<AlertStateComponent>(e);
+            }
+        }
+    }
+
     entt::registry            registry_;
     std::vector<entt::entity> entities_;
+    SignalTable               table_;
+    bool                      use_table_  = false;
+    ChurnSchedule             churn_;
+    uint32_t                  churn_tick_ = 0;
 };
 
 } // namespace
 
 std::unique_ptr<ISensorPipeline> make_ecs_entt_pipeline() {
-    return std::make_unique<EcsEnttPipeline>();
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_ecs_entt_flag_only_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::FlagOnly>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_ecs_entt_owning_group_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::OwningGroup>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name) {
+    if (name == "OOP_Polymorphic" || name == "poly")             return make_oop_polymorphic_pipeline();
+    if (name == "OOP_Encapsulated" || name == "encap")           return make_oop_encapsulated_pipeline();
+    if (name == "Manual_SoA_HotCold" || name == "OOP_HotColdSplit" || name == "manual")
+        return make_oop_hot_cold_pipeline();
+    if (name == "Manual_SoA_IndexList")                          return make_manual_soa_index_list_pipeline();
+    if (name == "Manual_SoA_Bitset")                             return make_manual_soa_bitset_pipeline();
+    if (name == "ECS_EnTT" || name == "ECS_EnTT_Tag" || name == "ecs")
+        return make_ecs_entt_pipeline();
+    if (name == "ECS_EnTT_FlagOnly")                             return make_ecs_entt_flag_only_pipeline();
+    if (name == "ECS_EnTT_OwningGroup")                          return make_ecs_entt_owning_group_pipeline();
+    throw std::invalid_argument("Unknown pipeline name: " + name);
 }
 
 } // namespace bench
