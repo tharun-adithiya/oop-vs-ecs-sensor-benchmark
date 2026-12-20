@@ -1,0 +1,51 @@
+# Default vehicle signal table (ego vehicle sample signals across 100 Hz, 20 Hz, 10 Hz groups)
+# Transport-agnostic CAN-ID -> dense_idx mapping used by all sensor pipelines.
+signals:
+  - can_id: 0x101
+    dense_idx: 0
+    period_ms: 10
+    scale: 0.0125
+    offset: -100.0
+    name: wheel_speed_fl
+  - can_id: 0x102
+    dense_idx: 1
+    period_ms: 10
+    scale: 0.0125
+    offset: -100.0
+    name: wheel_speed_fr
+  - can_id: 0x12A
+    dense_idx: 2
+    period_ms: 10
+    scale: 0.0125
+    offset: -100.0
+    name: imu_yaw_rate
+  - can_id: 0x180
+    dense_idx: 3
+    period_ms: 50
+    scale: 0.0125
+    offset: -100.0
+    name: steering_angle
+  - can_id: 0x205
+    dense_idx: 4
+    period_ms: 50
+    scale: 0.0125
+    offset: -100.0
+    name: ego_vx
+  - can_id: 0x310
+    dense_idx: 5
+    period_ms: 100
+    scale: 0.0125
+    offset: -100.0
+    name: radar_range_lead
+  - can_id: 0x412
+    dense_idx: 6
+    period_ms: 100
+    scale: 0.0125
+    offset: -100.0
+    name: brake_pressure
+  - can_id: 0x520
+    dense_idx: 7
+    period_ms: 100
+    scale: 0.0125
+    offset: -100.0
+    name: battery_temp

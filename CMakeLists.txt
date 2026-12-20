@@ -37,6 +37,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native -g -DNDEBUG -fno-omit-frame-point
 # Reusable transport-agnostic core library (no ROS dependency, no global operator new)
 add_library(sensor_core STATIC
     src/CanReplay.cpp
+    src/SignalTable.cpp
     src/OopPipelines.cpp
     src/EcsPipeline.cpp
     src/Verification.cpp
@@ -57,6 +58,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_equivalence PRIVATE sensor_core)
     target_compile_options(test_equivalence PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME equivalence_check COMMAND test_equivalence)
+
+    add_executable(test_signal_table tests/test_signal_table.cpp)
+    target_link_libraries(test_signal_table PRIVATE sensor_core)
+    target_compile_definitions(test_signal_table PRIVATE BENCH_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(test_signal_table PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME signal_table_check COMMAND test_signal_table)
 endif()
 
 if(BUILD_ROS_NODE)
