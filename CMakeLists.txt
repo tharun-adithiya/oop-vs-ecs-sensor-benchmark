@@ -38,6 +38,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native -g -DNDEBUG -fno-omit-frame-point
 add_library(sensor_core STATIC
     src/CanReplay.cpp
     src/SignalTable.cpp
+    src/SyntheticSource.cpp
     src/OopPipelines.cpp
     src/EcsPipeline.cpp
     src/Verification.cpp
@@ -64,6 +65,11 @@ if(BUILD_TESTING)
     target_compile_definitions(test_signal_table PRIVATE BENCH_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(test_signal_table PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME signal_table_check COMMAND test_signal_table)
+
+    add_executable(test_frame_sources tests/test_frame_sources.cpp)
+    target_link_libraries(test_frame_sources PRIVATE sensor_core)
+    target_compile_options(test_frame_sources PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME frame_sources_check COMMAND test_frame_sources)
 endif()
 
 if(BUILD_ROS_NODE)
