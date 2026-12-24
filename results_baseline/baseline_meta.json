@@ -1,0 +1,47 @@
+{
+  "git_commit": "249f8689b8a0c8a89f52d6e11c2c706abe9cfa44",
+  "worktree": "/home/tharun/baseline-build",
+  "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "cmake_version": "4.2.3",
+  "entt_version": "3.14.0",
+  "yaml_cpp_version": "0.8.0",
+  "build_type": "Release",
+  "cxx_flags_release": "-O3 -march=native -DNDEBUG -fno-omit-frame-pointer -g",
+  "kernel_version": "7.0.0-48-generic",
+  "cpu_model": "AMD Ryzen 5 5600X 6-Core Processor",
+  "l3_cache": "32 MiB",
+  "smt_active": true,
+  "pinned_core": 3,
+  "smt_sibling": 9,
+  "governor": "performance",
+  "boost": 1,
+  "thp_enabled": "always [madvise] never",
+  "perf_event_paranoid": 1,
+  "perf_events": [
+    "cycles",
+    "instructions",
+    "L1-dcache-load-misses",
+    "l2_cache_req_stat.ls_rd_blk_c",
+    "dTLB-load-misses",
+    "branch-misses"
+  ],
+  "run_to_run_variation_3x": {
+    "ingest_only_median_max_dev_pct": 0.73,
+    "ingest_only_max_dev_pct": 5.27,
+    "fusion_tick_only_median_max_dev_pct": 0.25,
+    "fusion_tick_only_max_dev_pct": 8.60,
+    "hybrid_cycle_median_max_dev_pct": 0.71,
+    "hybrid_cycle_max_dev_pct": 11.57
+  },
+  "outputs": {
+    "default_sweep_runs": [
+      "results_baseline/baseline_crossover_r1.csv",
+      "results_baseline/baseline_crossover_r2.csv",
+      "results_baseline/baseline_crossover_r3.csv"
+    ],
+    "default_sweep": "results_baseline/baseline_crossover.csv",
+    "stress_sweep": "results_baseline/baseline_stress.csv",
+    "single_perf_csv": "results_baseline/baseline_single.csv",
+    "single_perf_stat": "results_baseline/baseline_perf.txt"
+  }
+}

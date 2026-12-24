@@ -1,24 +1,37 @@
 #include "SensorCommon.hpp"
+#include "bench/IFrameSource.hpp"
+#include "bench/Metrics.hpp"
+#include "bench/SignalTable.hpp"
+#include "bench/SyntheticSource.hpp"
+#include "bench/Verification.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <memory>
 #include <new>
+#include <random>
+#include <sstream>
 #include <string>
 #include <vector>
 
 static std::atomic<uint64_t> g_alloc_count{0};
 
+__attribute__((noinline))
 void* operator new(std::size_t size) {
     g_alloc_count.fetch_add(1, std::memory_order_relaxed);
     if (void* ptr = std::malloc(size)) return ptr;
     throw std::bad_alloc();
 }
 
+__attribute__((noinline))
 void operator delete(void* ptr) noexcept { std::free(ptr); }
+
+__attribute__((noinline))
 void operator delete(void* ptr, std::size_t) noexcept { std::free(ptr); }
 
 static volatile float    g_sink_f   = 0.0f;
@@ -26,47 +39,72 @@ static volatile uint64_t g_sink_u64 = 0;
 
 namespace {
 
-bool verify_equivalence(
-    bench::ISensorPipeline& baseline,
-    bench::ISensorPipeline& candidate,
-    uint32_t num_sensors,
-    const std::vector<bench::CanFrame>& trace
-) {
-    baseline.init(num_sensors);
-    candidate.init(num_sensors);
-
-    baseline.process_batch(trace);
-    candidate.process_batch(trace);
-
-    const uint64_t now_ns     = trace.empty() ? 2'000'000'000ULL : trace.back().timestamp_ns + 500'000ULL;
-    const uint64_t timeout_ns = 1'000'000ULL;
-
-    baseline.run_fusion_tick(now_ns, timeout_ns);
-    candidate.run_fusion_tick(now_ns, timeout_ns);
-
-    baseline.run_branch_heavy_tick(now_ns);
-    candidate.run_branch_heavy_tick(now_ns);
-
-    uint64_t base_chk = baseline.run_churn_tick(20, 7);
-    uint64_t cand_chk = candidate.run_churn_tick(20, 7);
-    if (base_chk != cand_chk) {
-        std::cerr << "[FAIL] Churn checksum mismatch: " << base_chk << " vs " << cand_chk << "\n";
-        return false;
-    }
-
-    for (uint32_t i = 0; i < num_sensors; ++i) {
-        if (baseline.get_update_count(i) != candidate.get_update_count(i) ||
-            baseline.get_status_flags(i) != candidate.get_status_flags(i) ||
-            std::fabs(baseline.get_filtered_value(i) - candidate.get_filtered_value(i)) > 1e-6f ||
-            std::fabs(baseline.get_fused_value(i) - candidate.get_fused_value(i)) > 1e-6f) {
-            std::cerr << "[FAIL] State mismatch at sensor " << i << "\n";
-            return false;
-        }
-    }
-    return true;
+uint64_t read_global_allocs() noexcept {
+    return g_alloc_count.load(std::memory_order_relaxed);
 }
 
-struct BenchStats {
+struct CliConfig {
+    std::string mode          = "all";     // all | regime | tail | churn | branch | cold | single | legacy | estimate
+    bool        legacy        = false;
+    bool        legacy_stress = false;
+    bool        quick         = false;
+    bool        cold_cache    = false;
+    bool        appendix_2m   = false;
+    bool        force_env     = false;
+    std::string mapping_arg   = "dense";   // dense | sparse | both
+    std::string traffic_arg   = "periodic"; // periodic | natural
+    std::string pipelines_arg;
+    std::string out_csv;
+    std::string meta_out;
+    uint32_t    run_id         = 1;
+    uint64_t    order_seed     = 0;
+    uint32_t    tail_samples   = 10'000;
+    uint32_t    regime_samples = 1'000;
+    // --single args
+    std::string single_pipe     = "OOP_Encapsulated";
+    std::string single_workload = "branch";
+    uint32_t    single_sensors  = 25'000;
+    uint32_t    single_frames   = 20'000;
+    std::string raw_cli;
+};
+
+std::vector<std::string> split_csv_arg(const std::string& s) {
+    std::vector<std::string> out;
+    std::stringstream ss(s);
+    std::string item;
+    while (std::getline(ss, item, ',')) {
+        if (!item.empty()) out.push_back(item);
+    }
+    return out;
+}
+
+std::vector<std::string> default_main_pipelines() {
+    return {"OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"};
+}
+
+std::vector<std::string> all_churn_pipelines() {
+    return {
+        "OOP_Polymorphic",
+        "OOP_Encapsulated",
+        "Manual_SoA_HotCold",
+        "Manual_SoA_IndexList",
+        "Manual_SoA_Bitset",
+        "ECS_EnTT",
+        "ECS_EnTT_FlagOnly",
+        "ECS_EnTT_OwningGroup"
+    };
+}
+
+void maybe_shuffle_pipelines(std::vector<std::string>& names, uint64_t seed) {
+    if (seed == 0 || names.size() <= 1) return;
+    std::mt19937_64 rng(seed);
+    std::shuffle(names.begin(), names.end(), rng);
+}
+
+// -----------------------------------------------------------------------------
+// Legacy Mode (Item 0 regression compatibility)
+// -----------------------------------------------------------------------------
+struct LegacyStats {
     double   p50_ns;
     double   p99_ns;
     double   jitter_ns;
@@ -74,123 +112,101 @@ struct BenchStats {
 };
 
 template <typename Fn>
-BenchStats measure_loop(Fn&& fn, int warmup_iters, int timed_iters) {
+LegacyStats measure_legacy_loop(Fn&& fn, int warmup_iters, int timed_iters) {
     for (int w = 0; w < warmup_iters; ++w) {
         fn();
     }
-
     std::vector<double> samples_ns;
     samples_ns.reserve(static_cast<std::size_t>(timed_iters));
 
-    uint64_t allocs_before = g_alloc_count.load(std::memory_order_relaxed);
+    const uint64_t allocs_before = read_global_allocs();
     for (int t = 0; t < timed_iters; ++t) {
-        auto t0 = std::chrono::steady_clock::now();
+        const auto t0 = std::chrono::steady_clock::now();
         fn();
-        auto t1 = std::chrono::steady_clock::now();
+        const auto t1 = std::chrono::steady_clock::now();
         samples_ns.push_back(static_cast<double>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count()
         ));
     }
-    uint64_t allocs_after = g_alloc_count.load(std::memory_order_relaxed);
+    const uint64_t allocs_after = read_global_allocs();
 
     std::sort(samples_ns.begin(), samples_ns.end());
-    double p50 = samples_ns[samples_ns.size() / 2];
+    const double p50 = samples_ns[samples_ns.size() / 2];
     std::size_t p99_idx = static_cast<std::size_t>(samples_ns.size() * 0.99);
     if (p99_idx >= samples_ns.size()) p99_idx = samples_ns.size() - 1;
-    double p99 = samples_ns[p99_idx];
-
-    return BenchStats{p50, p99, p99 - p50, allocs_after - allocs_before};
+    const double p99 = samples_ns[p99_idx];
+    return LegacyStats{p50, p99, p99 - p50, allocs_after - allocs_before};
 }
 
-} // namespace
-
-int main(int argc, char** argv) {
-    // Mode 1: Single workload isolation for `perf stat`
-    if (argc == 6 && std::string(argv[1]) == "--single") {
-        std::string mode        = argv[2];
-        std::string workload    = argv[3];
-        uint32_t    num_sensors = static_cast<uint32_t>(std::stoul(argv[4]));
-        uint32_t    num_frames  = static_cast<uint32_t>(std::stoul(argv[5]));
-
-        auto trace = bench::generate_synthetic_can_trace(num_sensors, num_frames);
-        std::unique_ptr<bench::ISensorPipeline> pipe;
-        if (mode == "OOP_Polymorphic")       pipe = bench::make_oop_polymorphic_pipeline();
-        else if (mode == "OOP_Encapsulated") pipe = bench::make_oop_encapsulated_pipeline();
-        else if (mode == "OOP_HotColdSplit") pipe = bench::make_oop_hot_cold_pipeline();
-        else                                 pipe = bench::make_ecs_entt_pipeline();
-
-        pipe->init(num_sensors);
+int run_legacy_mode(const CliConfig& cfg, std::ostream& out) {
+    if (cfg.mode == "single") {
+        const auto trace = bench::generate_synthetic_can_trace(cfg.single_sensors, cfg.single_frames);
+        auto pipe = bench::make_pipeline_by_name(cfg.single_pipe);
+        pipe->init(cfg.single_sensors);
         const uint64_t now_ns     = trace.back().timestamp_ns + 500'000ULL;
         const uint64_t timeout_ns = 1'000'000ULL;
 
-        BenchStats stats{};
+        LegacyStats stats{};
         uint32_t tick = 0;
-        if (workload == "ingest") {
-            stats = measure_loop([&]() { pipe->process_batch(trace); }, 5, 50);
-        } else if (workload == "fusion") {
+        if (cfg.single_workload == "ingest") {
+            stats = measure_legacy_loop([&]() { pipe->process_batch(trace); }, 5, 50);
+        } else if (cfg.single_workload == "fusion") {
             pipe->process_batch(trace);
-            stats = measure_loop([&]() { pipe->run_fusion_tick(now_ns, timeout_ns); }, 50, 2000);
-        } else if (workload == "branch") {
+            stats = measure_legacy_loop([&]() { pipe->run_fusion_tick(now_ns, timeout_ns); }, 50, 2000);
+        } else if (cfg.single_workload == "branch") {
             pipe->process_batch(trace);
-            stats = measure_loop([&]() { pipe->run_branch_heavy_tick(now_ns); }, 50, 1000);
-        } else if (workload == "churn") {
+            stats = measure_legacy_loop([&]() { pipe->run_branch_heavy_tick(now_ns); }, 50, 1000);
+        } else if (cfg.single_workload == "churn") {
             pipe->process_batch(trace);
-            stats = measure_loop([&]() { g_sink_u64 = pipe->run_churn_tick(25, ++tick); }, 20, 400);
+            stats = measure_legacy_loop([&]() { g_sink_u64 = pipe->run_churn_tick(25, ++tick); }, 20, 400);
         } else {
-            stats = measure_loop([&]() {
+            stats = measure_legacy_loop([&]() {
                 pipe->process_batch(trace);
                 pipe->run_fusion_tick(now_ns, timeout_ns);
             }, 5, 50);
         }
-
-        g_sink_f = pipe->get_fused_value(num_sensors - 1);
-        std::cout << mode << "," << workload << "," << num_sensors << "," << num_frames << ","
-                  << stats.p50_ns << "," << stats.p99_ns << "," << stats.jitter_ns << ","
-                  << stats.steady_allocs << "\n";
+        g_sink_f = pipe->get_fused_value(cfg.single_sensors - 1);
+        out << pipe->legacy_name() << "," << cfg.single_workload << "," << cfg.single_sensors << ","
+            << cfg.single_frames << "," << stats.p50_ns << "," << stats.p99_ns << ","
+            << stats.jitter_ns << "," << stats.steady_allocs << "\n";
         return 0;
     }
 
-    // Mode 2: Stress cases (`--stress`) -> component_churn & branch_heavy CSV
-    if (argc == 2 && std::string(argv[1]) == "--stress") {
-        std::cout << "pipeline,workload,param_val,num_sensors,p50_total_ns,p99_total_ns,jitter_ns,steady_allocs\n";
-
+    if (cfg.legacy_stress) {
+        out << "pipeline,workload,param_val,num_sensors,p50_total_ns,p99_total_ns,jitter_ns,steady_allocs\n";
         const uint32_t num_frames = 20'000;
-
-        // A. Component Churn Sweep (1% to 50% churn per tick at N=25,000 and N=250,000)
         const std::vector<uint32_t> churn_sensors = {25000, 250000};
         const std::vector<uint32_t> churn_rates   = {1, 5, 10, 25, 50};
 
         for (uint32_t n : churn_sensors) {
-            auto trace = bench::generate_synthetic_can_trace(n, num_frames);
+            const auto trace = bench::generate_synthetic_can_trace(n, num_frames);
             auto p_poly  = bench::make_oop_polymorphic_pipeline();
             auto p_encap = bench::make_oop_encapsulated_pipeline();
             auto p_split = bench::make_oop_hot_cold_pipeline();
             auto p_ecs   = bench::make_ecs_entt_pipeline();
 
-            if (!verify_equivalence(*p_encap, *p_poly, n, trace) ||
-                !verify_equivalence(*p_encap, *p_split, n, trace) ||
-                !verify_equivalence(*p_encap, *p_ecs, n, trace)) {
+            if (!bench::verify_equivalence(*p_encap, *p_poly, n, trace) ||
+                !bench::verify_equivalence(*p_encap, *p_split, n, trace) ||
+                !bench::verify_equivalence(*p_encap, *p_ecs, n, trace)) {
                 std::cerr << "Equivalence failed at N=" << n << "\n";
                 return 1;
             }
-
             for (uint32_t rate : churn_rates) {
                 for (auto* p : {p_poly.get(), p_encap.get(), p_split.get(), p_ecs.get()}) {
                     p->init(n);
                     p->process_batch(trace);
                     uint32_t tick = 0;
-                    auto stats = measure_loop([&]() { g_sink_u64 = p->run_churn_tick(rate, ++tick); }, 10, 200);
-                    std::cout << p->name() << ",component_churn," << rate << "," << n << ","
-                              << stats.p50_ns << "," << stats.p99_ns << ","
-                              << stats.jitter_ns << "," << stats.steady_allocs << "\n";
+                    const auto stats = measure_legacy_loop([&]() { g_sink_u64 = p->run_churn_tick(rate, ++tick); }, 10, 200);
+                    out << p->legacy_name() << ",component_churn," << rate << "," << n << ","
+                        << stats.p50_ns << "," << stats.p99_ns << ","
+                        << stats.jitter_ns << "," << stats.steady_allocs << "\n";
                 }
             }
         }
 
-        // B. Branch-Heavy Anomaly Filtering Sweep across N
         const std::vector<uint32_t> branch_sensors = {1000, 10000, 50000, 100000, 250000};
         for (uint32_t n : branch_sensors) {
-            auto trace = bench::generate_synthetic_can_trace(n, num_frames);
+            const auto trace = bench::generate_synthetic_can_trace(n, num_frames);
             const uint64_t now_ns = trace.back().timestamp_ns + 500'000ULL;
 
             auto p_poly  = bench::make_oop_polymorphic_pipeline();
@@ -201,66 +217,780 @@ int main(int argc, char** argv) {
             for (auto* p : {p_poly.get(), p_encap.get(), p_split.get(), p_ecs.get()}) {
                 p->init(n);
                 p->process_batch(trace);
-                auto stats = measure_loop([&]() { p->run_branch_heavy_tick(now_ns); }, 20, 400);
+                const auto stats = measure_legacy_loop([&]() { p->run_branch_heavy_tick(now_ns); }, 20, 400);
                 g_sink_f = p->get_fused_value(n - 1);
-                std::cout << p->name() << ",branch_heavy,0," << n << ","
-                          << stats.p50_ns << "," << stats.p99_ns << ","
-                          << stats.jitter_ns << "," << stats.steady_allocs << "\n";
+                out << p->legacy_name() << ",branch_heavy,0," << n << ","
+                    << stats.p50_ns << "," << stats.p99_ns << ","
+                    << stats.jitter_ns << "," << stats.steady_allocs << "\n";
             }
         }
         return 0;
     }
 
-    // Mode 3: Default full crossover sweep
     const std::vector<uint32_t> sensor_counts = {
         10, 50, 100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000
     };
     const uint32_t num_frames = 20'000;
-
-    std::cout << "pipeline,workload,num_sensors,num_frames,p50_total_ns,p99_total_ns,jitter_ns,steady_allocs\n";
+    out << "pipeline,workload,num_sensors,num_frames,p50_total_ns,p99_total_ns,jitter_ns,steady_allocs\n";
 
     for (uint32_t n : sensor_counts) {
-        auto trace = bench::generate_synthetic_can_trace(n, num_frames);
+        const auto trace = bench::generate_synthetic_can_trace(n, num_frames);
         const uint64_t now_ns     = trace.back().timestamp_ns + 500'000ULL;
         const uint64_t timeout_ns = 1'000'000ULL;
 
-        auto p_poly   = bench::make_oop_polymorphic_pipeline();
-        auto p_encap  = bench::make_oop_encapsulated_pipeline();
-        auto p_split  = bench::make_oop_hot_cold_pipeline();
-        auto p_ecs    = bench::make_ecs_entt_pipeline();
+        auto p_poly  = bench::make_oop_polymorphic_pipeline();
+        auto p_encap = bench::make_oop_encapsulated_pipeline();
+        auto p_split = bench::make_oop_hot_cold_pipeline();
+        auto p_ecs   = bench::make_ecs_entt_pipeline();
 
-        if (!verify_equivalence(*p_encap, *p_poly, n, trace) ||
-            !verify_equivalence(*p_encap, *p_split, n, trace) ||
-            !verify_equivalence(*p_encap, *p_ecs, n, trace)) {
+        if (!bench::verify_equivalence(*p_encap, *p_poly, n, trace) ||
+            !bench::verify_equivalence(*p_encap, *p_split, n, trace) ||
+            !bench::verify_equivalence(*p_encap, *p_ecs, n, trace)) {
             std::cerr << "Equivalence failed at N=" << n << "\n";
             return 1;
         }
 
         for (auto* p : {p_poly.get(), p_encap.get(), p_split.get(), p_ecs.get()}) {
             p->init(n);
-            auto s_ingest = measure_loop([&]() { p->process_batch(trace); }, 5, 40);
-            std::cout << p->name() << ",ingest_only," << n << "," << num_frames << ","
-                      << s_ingest.p50_ns << "," << s_ingest.p99_ns << ","
-                      << s_ingest.jitter_ns << "," << s_ingest.steady_allocs << "\n";
+            const auto s_ingest = measure_legacy_loop([&]() { p->process_batch(trace); }, 5, 40);
+            out << p->legacy_name() << ",ingest_only," << n << "," << num_frames << ","
+                << s_ingest.p50_ns << "," << s_ingest.p99_ns << ","
+                << s_ingest.jitter_ns << "," << s_ingest.steady_allocs << "\n";
 
             p->init(n);
             p->process_batch(trace);
-            auto s_fusion = measure_loop([&]() { p->run_fusion_tick(now_ns, timeout_ns); }, 50, 1000);
+            const auto s_fusion = measure_legacy_loop([&]() { p->run_fusion_tick(now_ns, timeout_ns); }, 50, 1000);
             g_sink_f = p->get_fused_value(n - 1);
-            std::cout << p->name() << ",fusion_tick_only," << n << "," << num_frames << ","
-                      << s_fusion.p50_ns << "," << s_fusion.p99_ns << ","
-                      << s_fusion.jitter_ns << "," << s_fusion.steady_allocs << "\n";
+            out << p->legacy_name() << ",fusion_tick_only," << n << "," << num_frames << ","
+                << s_fusion.p50_ns << "," << s_fusion.p99_ns << ","
+                << s_fusion.jitter_ns << "," << s_fusion.steady_allocs << "\n";
 
             p->init(n);
-            auto s_hybrid = measure_loop([&]() {
+            const auto s_hybrid = measure_legacy_loop([&]() {
                 p->process_batch(trace);
                 p->run_fusion_tick(now_ns, timeout_ns);
             }, 5, 40);
             g_sink_f = p->get_fused_value(n - 1);
-            std::cout << p->name() << ",hybrid_cycle," << n << "," << num_frames << ","
-                      << s_hybrid.p50_ns << "," << s_hybrid.p99_ns << ","
-                      << s_hybrid.jitter_ns << "," << s_hybrid.steady_allocs << "\n";
+            out << p->legacy_name() << ",hybrid_cycle," << n << "," << num_frames << ","
+                << s_hybrid.p50_ns << "," << s_hybrid.p99_ns << ","
+                << s_hybrid.jitter_ns << "," << s_hybrid.steady_allocs << "\n";
         }
+    }
+    return 0;
+}
+
+// -----------------------------------------------------------------------------
+// Hardened Benchmark Helpers
+// -----------------------------------------------------------------------------
+constexpr const char* kHardenedHeader =
+    "run_id,env_valid,pipeline,display_name,workload,stage,mapping_mode,traffic_mode,"
+    "num_sensors,frames_per_tick,implied_channel_hz,active_fraction,"
+    "density_pct,churn_pct,samples,batched,batch_k,cold_cache,"
+    "p50_ns,iqr_ns,p99_ns,p999_ns,jitter_ns,steady_allocs,nivcsw,majflt,noisy_flag,checksum\n";
+
+void write_csv_row(
+    std::ostream& out,
+    uint32_t run_id,
+    bool env_valid,
+    const std::string& pipeline,
+    const std::string& display_name,
+    const std::string& workload,
+    const std::string& stage,
+    bench::IdMappingMode mapping,
+    const std::string& traffic_mode,
+    uint32_t num_sensors,
+    uint32_t frames_per_tick,
+    double active_fraction,
+    uint32_t density_pct,
+    uint32_t churn_pct,
+    bool cold_cache,
+    const bench::BenchStats& st,
+    uint64_t checksum
+) {
+    const double implied_hz = bench::SyntheticSource::implied_channel_hz(frames_per_tick, num_sensors);
+    out << run_id << ","
+        << (env_valid ? "VALID" : "INVALID") << ","
+        << pipeline << ","
+        << display_name << ","
+        << workload << ","
+        << stage << ","
+        << bench::to_string(mapping) << ","
+        << traffic_mode << ","
+        << num_sensors << ","
+        << frames_per_tick << ","
+        << std::fixed << std::setprecision(4) << implied_hz << ","
+        << std::setprecision(4) << active_fraction << ","
+        << density_pct << ","
+        << churn_pct << ","
+        << st.samples << ","
+        << (st.batched ? 1 : 0) << ","
+        << st.batch_k << ","
+        << (cold_cache ? 1 : 0) << ","
+        << std::setprecision(2) << st.p50_ns << ","
+        << std::setprecision(2) << st.iqr_ns << ",";
+
+    if (st.valid_p99) out << std::setprecision(2) << st.p99_ns << ",";
+    else out << "NA,";
+
+    if (st.valid_p999) out << std::setprecision(2) << st.p999_ns << ",";
+    else out << "NA,";
+
+    if (st.valid_p99) out << std::setprecision(2) << st.jitter_ns << ",";
+    else out << "NA,";
+
+    out << st.steady_allocs << ","
+        << st.nivcsw << ","
+        << st.majflt << ","
+        << (st.noisy_flag ? 1 : 0) << ","
+        << checksum << "\n";
+}
+
+double compute_active_fraction(const bench::ISensorPipeline& pipe, uint32_t n) {
+    if (n == 0) return 0.0;
+    uint32_t active = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        if (pipe.get_update_count(i) > 0u) ++active;
+    }
+    return static_cast<double>(active) / static_cast<double>(n);
+}
+
+struct RotatingBatches {
+    std::vector<bench::CanFrame>              prime;
+    std::vector<std::vector<bench::CanFrame>> ticks;
+    std::vector<std::vector<bench::CanFrame>> pre_ticks;
+    uint64_t                                  last_ts_ns = 1'000'000'000ULL;
+};
+
+RotatingBatches build_rotating_batches(
+    const bench::SignalTable& table,
+    uint32_t frames_per_tick,
+    uint32_t num_batches = 16,
+    uint64_t seed = 42ULL
+) {
+    RotatingBatches rb;
+    bench::build_priming_batch(table, rb.prime, 900'000'000ULL, seed);
+    bench::SyntheticSource src(table, false, seed, 10'000'000ULL);
+    rb.ticks.resize(num_batches);
+    rb.pre_ticks.resize(num_batches);
+    const uint32_t pre_f = std::min<uint32_t>(frames_per_tick, 2000u);
+    for (uint32_t b = 0; b < num_batches; ++b) {
+        rb.ticks[b].reserve(frames_per_tick);
+        src.next_batch(rb.ticks[b], frames_per_tick);
+        rb.pre_ticks[b].assign(rb.ticks[b].begin(), rb.ticks[b].begin() + pre_f);
+    }
+    rb.last_ts_ns = src.current_time_ns();
+    return rb;
+}
+
+uint64_t run_lookup_only_batch(const std::vector<bench::CanFrame>& frames, const bench::SignalTable& table) noexcept {
+    uint64_t acc = 0;
+    uint32_t idx = 0;
+    float val = 0.0f;
+    uint8_t flags = 0;
+    for (const auto& f : frames) {
+        if (bench::decode_can_frame_fast(f, table, idx, val, flags)) {
+            uint32_t vbits = 0;
+            std::memcpy(&vbits, &val, sizeof(uint32_t));
+            acc += static_cast<uint64_t>(idx ^ flags ^ (vbits & 0xFFu));
+        }
+    }
+    return acc;
+}
+
+struct RunContext {
+    double                                                timer_overhead_ns = 20.0;
+    bool                                                  env_valid = true;
+    std::unique_ptr<bench::ColdCacheFlusher>              flusher;
+    std::vector<bench::PipelineFootprint>                 footprints;
+    std::vector<std::pair<std::string, bench::BranchFractions>> branch_summaries;
+    bench::AccessFreqStats                                access_stats{};
+    bool                                                  has_access_stats = false;
+    uint32_t                                              last_signal_table_bytes = 0;
+    std::vector<std::string>                              recorded_pipeline_order;
+};
+
+void record_footprint_once(RunContext& ctx, const bench::ISensorPipeline& pipe) {
+    for (const auto& fp : ctx.footprints) {
+        if (fp.name == pipe.name() && fp.working_set_bytes == pipe.working_set_bytes()) {
+            return;
+        }
+    }
+    ctx.footprints.push_back(bench::PipelineFootprint{
+        pipe.name(),
+        pipe.display_name(),
+        pipe.bytes_per_entity(),
+        pipe.working_set_bytes(),
+        pipe.hot_working_set_bytes()
+    });
+}
+
+uint32_t resolve_frames_for_mode(const bench::SignalTable& table, uint32_t requested_f, const std::string& traffic_mode) {
+    if (traffic_mode == "natural") {
+        return bench::SyntheticSource::natural_frames_per_tick(table);
+    }
+    return requested_f;
+}
+
+int run_lookup_and_pipelines_for_cell(
+    const CliConfig& cfg,
+    RunContext& ctx,
+    std::ostream& out,
+    const bench::SignalTable& table,
+    uint32_t frames_per_tick,
+    const std::string& traffic_mode,
+    const std::vector<std::string>& workloads,
+    const std::vector<std::string>& pipeline_names,
+    uint32_t samples,
+    bool allow_batching,
+    bool cold_cache
+) {
+    const uint32_t n = table.size();
+    const uint32_t actual_f = resolve_frames_for_mode(table, frames_per_tick, traffic_mode);
+    const auto rb = build_rotating_batches(table, actual_f, 16u, 42ULL + cfg.run_id);
+    const uint32_t ring = static_cast<uint32_t>(rb.ticks.size());
+    constexpr uint64_t kTimeoutNs = 1'000'000ULL;
+
+    ctx.last_signal_table_bytes = static_cast<uint32_t>(table.lookup_table_bytes());
+
+    auto make_opts = [&](uint32_t warmup) {
+        bench::MeasureOptions opts{};
+        opts.warmup_iters      = warmup;
+        opts.samples           = samples;
+        opts.allow_batching    = allow_batching;
+        opts.timer_overhead_ns = ctx.timer_overhead_ns;
+        opts.flusher           = cold_cache ? ctx.flusher.get() : nullptr;
+        opts.read_allocs       = &read_global_allocs;
+        return opts;
+    };
+
+    // Measure shared decode + SignalTable lookup stage once per (N, F, mapping)
+    bool want_ingest = std::find(workloads.begin(), workloads.end(), "ingest_only") != workloads.end();
+    if (want_ingest) {
+        const uint32_t lookup_warmup = std::min<uint32_t>(20u, samples / 10u + 1u);
+        const auto st_lookup = bench::measure_workload(
+            [](uint32_t) {},
+            [&](uint32_t iter) {
+                const uint64_t acc = run_lookup_only_batch(rb.ticks[iter % ring], table);
+                bench::do_not_optimize(acc);
+                g_sink_u64 = acc;
+            },
+            make_opts(lookup_warmup)
+        );
+        write_csv_row(
+            out, cfg.run_id, ctx.env_valid, "Lookup_Only", "Shared Decode + SignalTable Lookup",
+            "lookup_only", "decode_lookup", table.mode(), traffic_mode,
+            n, actual_f, 1.0, 0, 0, cold_cache, st_lookup, g_sink_u64
+        );
+    }
+
+    std::vector<std::string> ordered = pipeline_names;
+    maybe_shuffle_pipelines(ordered, cfg.order_seed ? (cfg.order_seed + n + actual_f) : 0ULL);
+    if (ctx.recorded_pipeline_order.empty()) {
+        ctx.recorded_pipeline_order = ordered;
+    }
+
+    for (const auto& pname : ordered) {
+        auto pipe = bench::make_pipeline_by_name(pname);
+
+        for (const auto& wl : workloads) {
+            pipe->init_with_table(table);
+            // Amendment 5: universal priming of 100% of channels before ALL timed runs
+            pipe->process_batch(rb.prime);
+            const double active_frac = compute_active_fraction(*pipe, n);
+            const uint32_t ingest_warmup = std::min<uint32_t>(20u, samples / 10u + 1u);
+
+            if (wl == "ingest_only") {
+                const auto st = bench::measure_workload(
+                    [](uint32_t) {},
+                    [&](uint32_t iter) { pipe->process_batch(rb.ticks[iter % ring]); },
+                    make_opts(ingest_warmup)
+                );
+                g_sink_f = pipe->get_filtered_value(n - 1);
+                write_csv_row(
+                    out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                    "ingest_only", "ingest_total", table.mode(), traffic_mode,
+                    n, actual_f, active_frac, 0, 0, cold_cache, st, 0
+                );
+            } else if (wl == "fusion_tick_only") {
+                uint64_t sim_now = rb.prime.back().timestamp_ns;
+                const auto st = bench::measure_workload(
+                    [&](uint32_t iter) {
+                        const auto& b = rb.pre_ticks[iter % ring];
+                        pipe->process_batch(b);
+                        sim_now = b.empty() ? (sim_now + 10'000'000ULL) : (b.back().timestamp_ns + 500'000ULL);
+                    },
+                    [&](uint32_t) { pipe->run_fusion_tick(sim_now, kTimeoutNs); },
+                    make_opts(std::min<uint32_t>(30u, samples / 10u + 1u))
+                );
+                g_sink_f = pipe->get_fused_value(n - 1);
+                write_csv_row(
+                    out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                    "fusion_tick_only", "fusion", table.mode(), traffic_mode,
+                    n, actual_f, active_frac, 0, 0, cold_cache, st, 0
+                );
+            } else if (wl == "hybrid_cycle") {
+                const auto st = bench::measure_workload(
+                    [](uint32_t) {},
+                    [&](uint32_t iter) {
+                        const auto& b = rb.ticks[iter % ring];
+                        pipe->process_batch(b);
+                        const uint64_t now_ns = b.empty() ? 2'000'000'000ULL : (b.back().timestamp_ns + 500'000ULL);
+                        pipe->run_fusion_tick(now_ns, kTimeoutNs);
+                    },
+                    make_opts(ingest_warmup)
+                );
+                g_sink_f = pipe->get_fused_value(n - 1);
+                write_csv_row(
+                    out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                    "hybrid_cycle", "ingest+fusion", table.mode(), traffic_mode,
+                    n, actual_f, active_frac, 0, 0, cold_cache, st, 0
+                );
+            } else if (wl == "branch_heavy") {
+                uint64_t sim_now = rb.prime.back().timestamp_ns;
+                const auto st = bench::measure_workload(
+                    [&](uint32_t iter) {
+                        const auto& b = rb.pre_ticks[iter % ring];
+                        pipe->process_batch(b);
+                        sim_now = b.empty() ? (sim_now + 10'000'000ULL) : (b.back().timestamp_ns + 500'000ULL);
+                    },
+                    [&](uint32_t) { pipe->run_branch_heavy_tick(sim_now); },
+                    make_opts(std::min<uint32_t>(30u, samples / 10u + 1u))
+                );
+                g_sink_f = pipe->get_fused_value(n - 1);
+                if (pname == ordered.front()) {
+                    const auto bf = bench::compute_branch_fractions(*pipe, n);
+                    ctx.branch_summaries.emplace_back(
+                        "N=" + std::to_string(n) + "_F=" + std::to_string(actual_f) + "_" + bench::to_string(table.mode()),
+                        bf
+                    );
+                }
+                write_csv_row(
+                    out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                    "branch_heavy", "branch_filter", table.mode(), traffic_mode,
+                    n, actual_f, active_frac, 0, 0, cold_cache, st, 0
+                );
+            }
+
+            if (pname == ordered.back() && wl == "ingest_only" && n == 10'000u &&
+                traffic_mode == "natural" && !ctx.has_access_stats) {
+                // Capture periodic access-frequency distribution over (warmup + samples) ticks
+                ctx.access_stats = bench::compute_access_freq_stats(
+                    *pipe, table, static_cast<double>(ingest_warmup + samples) * 0.01
+                );
+                ctx.has_access_stats = true;
+            }
+            record_footprint_once(ctx, *pipe);
+        }
+    }
+    return 0;
+}
+
+int run_churn_matrix(
+    const CliConfig& cfg,
+    RunContext& ctx,
+    std::ostream& out,
+    const std::vector<uint32_t>& ns,
+    const std::vector<uint32_t>& densities,
+    const std::vector<uint32_t>& churn_rates,
+    uint32_t samples
+) {
+    const std::vector<std::string> variants =
+        cfg.pipelines_arg.empty() ? all_churn_pipelines() : split_csv_arg(cfg.pipelines_arg);
+
+    for (uint32_t n : ns) {
+        const auto table = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+        const uint32_t f = bench::SyntheticSource::natural_frames_per_tick(table);
+        const auto rb = build_rotating_batches(table, std::min<uint32_t>(n, 5000u), 4u, 42ULL);
+
+        std::vector<std::string> ordered = variants;
+        maybe_shuffle_pipelines(ordered, cfg.order_seed ? (cfg.order_seed + n) : 0ULL);
+
+        for (uint32_t d : densities) {
+            for (uint32_t c : churn_rates) {
+                uint64_t expected_chk = 0;
+                uint64_t expected_consume_chk = 0;
+                bool have_expected = false;
+
+                for (const auto& pname : ordered) {
+                    auto pipe = bench::make_pipeline_by_name(pname);
+                    pipe->init_with_table(table);
+                    pipe->process_batch(rb.prime);
+                    pipe->process_batch(rb.ticks[0]); // vary per-channel update_count before churn
+                    const double active_frac = compute_active_fraction(*pipe, n);
+                    pipe->init_churn_state(d, 42ULL);
+
+                    // Verify identical initial & post-toggle checksums across variants
+                    pipe->churn_toggle_phase(c);
+                    const uint64_t chk = pipe->churn_consume_phase();
+                    if (!have_expected) {
+                        expected_chk = chk;
+                    } else if (chk != expected_chk) {
+                        std::cerr << "[FAIL] Churn checksum mismatch in " << pname
+                                  << " (N=" << n << ", D=" << d << ", C=" << c << "): "
+                                  << chk << " != " << expected_chk << "\n";
+                        return 1;
+                    }
+
+                    // Re-init cleanly before timing toggle & consume separately.
+                    // Note: do NOT call process_batch after init_churn_state, because compute_sensor_step
+                    // overwrites status_flags (clearing bit 0x40 used by FlagOnly variants).
+                    pipe->init_with_table(table);
+                    pipe->process_batch(rb.prime);
+                    pipe->process_batch(rb.ticks[0]);
+                    pipe->init_churn_state(d, 42ULL);
+
+                    bench::MeasureOptions opts{};
+                    opts.warmup_iters      = std::min<uint32_t>(20u, samples / 10u + 1u);
+                    opts.samples           = samples;
+                    opts.allow_batching    = false;
+                    opts.timer_overhead_ns = ctx.timer_overhead_ns;
+                    opts.flusher           = cfg.cold_cache ? ctx.flusher.get() : nullptr;
+                    opts.read_allocs       = &read_global_allocs;
+
+                    const auto st_toggle = bench::measure_workload(
+                        [](uint32_t) {},
+                        [&](uint32_t) { pipe->churn_toggle_phase(c); },
+                        opts
+                    );
+                    const uint64_t toggle_chk = pipe->churn_consume_phase();
+                    write_csv_row(
+                        out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                        "churn_toggle", "toggle", table.mode(), "natural",
+                        n, f, active_frac, d, c, cfg.cold_cache, st_toggle, toggle_chk
+                    );
+
+                    // Time consume phase separately (untimed toggle keeps alerted subset rotating)
+                    pipe->init_with_table(table);
+                    pipe->process_batch(rb.prime);
+                    pipe->process_batch(rb.ticks[0]);
+                    pipe->init_churn_state(d, 42ULL);
+
+                    const auto st_consume = bench::measure_workload(
+                        [&](uint32_t) { pipe->churn_toggle_phase(c); },
+                        [&](uint32_t) {
+                            const uint64_t sum = pipe->churn_consume_phase();
+                            bench::do_not_optimize(sum);
+                            g_sink_u64 = sum;
+                        },
+                        opts
+                    );
+                    if (!have_expected) {
+                        expected_consume_chk = g_sink_u64;
+                        have_expected = true;
+                    } else if (g_sink_u64 != expected_consume_chk) {
+                        std::cerr << "[FAIL] Churn consume final checksum mismatch in " << pname
+                                  << " (N=" << n << ", D=" << d << ", C=" << c << "): "
+                                  << g_sink_u64 << " != " << expected_consume_chk << "\n";
+                        return 1;
+                    }
+                    write_csv_row(
+                        out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                        "churn_consume", "consume", table.mode(), "natural",
+                        n, f, active_frac, d, c, cfg.cold_cache, st_consume, g_sink_u64
+                    );
+
+                    record_footprint_once(ctx, *pipe);
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+void print_runtime_estimate() {
+    std::cout << "=== Hardened Benchmark Runtime Estimate (Zen 3, single pinned core) ===\n"
+              << "1) N x F Regime Map (10 N x 5 F = 50 cells, 4 pipelines + lookup_only, 1000 samples):\n"
+              << "   - Single launch: ~40-50 s  |  10 launches: ~7-8 min\n"
+              << "2) Selected Unbatched Tail Cells (5 cells: 1k/100, 10k/1000, 10k/natural, 50k/1000 sparse, 250k/1000, >=10k samples):\n"
+              << "   - Single launch: ~35-50 s  |  10 launches: ~6-8 min\n"
+              << "3) Separated Churn Matrix (N={25k,250k} x D={1,10,50}% x C={1,10,50}%, 8 variants, 1k samples):\n"
+              << "   - Single launch: ~10-15 s  |  10 launches: ~1.5-2.5 min\n"
+              << "4) Branch-Heavy Sweep (N={1k,10k,50k,100k,250k}, F=5000, 1k samples):\n"
+              << "   - Single launch: ~12-18 s  |  10 launches: ~2-3 min\n"
+              << "5) Cold-Cache Comparison (--cold-cache, 64 MiB flush, N={10k,50k,250k}, 300 samples):\n"
+              << "   - Single launch: ~20-30 s  |  10 launches: ~3.5-5 min\n"
+              << "TOTAL FULL 10-LAUNCH SUITE: ~20-26 min\n"
+              << "TOTAL --quick SUITE (1 launch, reduced grid & samples): ~10-15 s\n";
+}
+
+CliConfig parse_args(int argc, char** argv) {
+    CliConfig cfg;
+    std::ostringstream cli_oss;
+    for (int i = 0; i < argc; ++i) {
+        if (i > 0) cli_oss << ' ';
+        cli_oss << argv[i];
+    }
+    cfg.raw_cli = cli_oss.str();
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        auto need_val = [&](const std::string& flag) -> std::string {
+            if (i + 1 >= argc) {
+                throw std::invalid_argument("Missing value for " + flag);
+            }
+            return argv[++i];
+        };
+
+        if (arg == "--legacy")               cfg.legacy = true;
+        else if (arg == "--stress")          cfg.legacy_stress = true;
+        else if (arg == "--quick")           cfg.quick = true;
+        else if (arg == "--cold-cache")      cfg.cold_cache = true;
+        else if (arg == "--appendix-stress") cfg.appendix_2m = true;
+        else if (arg == "--force-env")       cfg.force_env = true;
+        else if (arg == "--estimate")        cfg.mode = "estimate";
+        else if (arg == "--mode")            cfg.mode = need_val(arg);
+        else if (arg == "--mapping")         cfg.mapping_arg = need_val(arg);
+        else if (arg == "--traffic")         cfg.traffic_arg = need_val(arg);
+        else if (arg == "--pipelines")       cfg.pipelines_arg = need_val(arg);
+        else if (arg == "--out")             cfg.out_csv = need_val(arg);
+        else if (arg == "--meta-out")        cfg.meta_out = need_val(arg);
+        else if (arg == "--run-id")          cfg.run_id = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--order-seed")      cfg.order_seed = std::stoull(need_val(arg));
+        else if (arg == "--samples")         cfg.tail_samples = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--regime-samples")  cfg.regime_samples = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--single") {
+            cfg.mode = "single";
+            if (i + 4 < argc) {
+                cfg.single_pipe     = argv[++i];
+                cfg.single_workload = argv[++i];
+                cfg.single_sensors  = static_cast<uint32_t>(std::stoul(argv[++i]));
+                cfg.single_frames   = static_cast<uint32_t>(std::stoul(argv[++i]));
+            }
+        } else if (arg == "--help" || arg == "-h") {
+            std::cout << "Usage: sensor_bench [options]\n"
+                      << "  --legacy [--stress | --single PIPE WL N F]\n"
+                      << "  --mode <all|regime|tail|churn|branch|cold|single|estimate>\n"
+                      << "  --mapping <dense|sparse|both>  --traffic <periodic|natural>\n"
+                      << "  --pipelines <csv>  --order-seed <u64>  --run-id <u32>\n"
+                      << "  --samples <u32>  --regime-samples <u32>  --cold-cache\n"
+                      << "  --quick  --appendix-stress  --force-env  --estimate\n"
+                      << "  --out <csv>  --meta-out <json>\n";
+            std::exit(0);
+        } else {
+            throw std::invalid_argument("Unknown CLI argument: " + arg);
+        }
+    }
+
+    if (cfg.legacy && cfg.mode == "all") {
+        cfg.mode = "legacy";
+    }
+    return cfg;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    CliConfig cfg;
+    try {
+        cfg = parse_args(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "Argument error: " << e.what() << "\n";
+        return 1;
+    }
+
+    if (cfg.mode == "estimate") {
+        print_runtime_estimate();
+        return 0;
+    }
+
+    const bench::EnvCheckResult env_check = bench::check_benchmark_env();
+    const bool is_full_sweep = !cfg.quick && cfg.mode != "single" && cfg.mode != "estimate";
+    if (is_full_sweep && !env_check.ok && !cfg.force_env) {
+        std::cerr << "[ENV_GUARD] Refusing to run full sweep under invalid measurement environment:\n";
+        for (const auto& r : env_check.reasons) {
+            std::cerr << "  - " << r << "\n";
+        }
+        std::cerr << "Re-apply governor=performance and perf_event_paranoid<=1, or pass --force-env to mark results INVALID.\n";
+        return 2;
+    }
+
+    std::ofstream file_out;
+    std::ostream* out = &std::cout;
+    if (!cfg.out_csv.empty()) {
+        file_out.open(cfg.out_csv);
+        if (!file_out.is_open()) {
+            std::cerr << "Failed to open output CSV: " << cfg.out_csv << "\n";
+            return 1;
+        }
+        out = &file_out;
+    }
+
+    std::string meta_path = cfg.meta_out;
+    if (meta_path.empty() && !cfg.out_csv.empty()) {
+        meta_path = cfg.out_csv + ".meta.json";
+    }
+
+    if (cfg.legacy) {
+        const int rc = run_legacy_mode(cfg, *out);
+        if (rc == 0 && !meta_path.empty()) {
+            bench::write_metadata_json(
+                meta_path, "legacy", cfg.raw_cli, bench::calibrate_timer_overhead_ns(),
+                {"OOP_Polymorphic", "OOP_Encapsulated", "OOP_HotColdSplit", "ECS_EnTT"},
+                0u, {}, {}, nullptr, &env_check
+            );
+        }
+        return rc;
+    }
+
+    RunContext ctx;
+    ctx.timer_overhead_ns = bench::calibrate_timer_overhead_ns();
+    ctx.env_valid = env_check.ok;
+    if (cfg.cold_cache || cfg.mode == "cold") {
+        ctx.flusher = std::make_unique<bench::ColdCacheFlusher>(64ULL * 1024ULL * 1024ULL);
+    }
+
+    *out << kHardenedHeader;
+
+    const std::vector<std::string> main_pipes =
+        cfg.pipelines_arg.empty() ? default_main_pipelines() : split_csv_arg(cfg.pipelines_arg);
+
+    std::vector<bench::IdMappingMode> mappings;
+    if (cfg.mapping_arg == "both") mappings = {bench::IdMappingMode::Dense, bench::IdMappingMode::Sparse};
+    else if (cfg.mapping_arg == "sparse") mappings = {bench::IdMappingMode::Sparse};
+    else mappings = {bench::IdMappingMode::Dense};
+
+    if (cfg.mode == "single") {
+        const auto tbl = bench::SignalTable::make_synthetic(cfg.single_sensors, mappings.front(), 42ULL);
+        std::string wl = cfg.single_workload;
+        if (wl == "ingest") wl = "ingest_only";
+        else if (wl == "fusion") wl = "fusion_tick_only";
+        else if (wl == "branch") wl = "branch_heavy";
+        else if (wl == "hybrid") wl = "hybrid_cycle";
+
+        const uint32_t samp = cfg.quick ? 500u : cfg.tail_samples;
+        run_lookup_and_pipelines_for_cell(
+            cfg, ctx, *out, tbl, cfg.single_frames, cfg.traffic_arg,
+            {wl}, {cfg.single_pipe}, samp, false, cfg.cold_cache
+        );
+    } else if (cfg.mode == "regime" || cfg.mode == "all") {
+        const std::vector<uint32_t> ns = cfg.quick
+            ? std::vector<uint32_t>{100, 1000, 10000, 50000, 250000}
+            : std::vector<uint32_t>{100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000};
+        const std::vector<uint32_t> fs = cfg.quick
+            ? std::vector<uint32_t>{100, 1000, 5000}
+            : std::vector<uint32_t>{50, 250, 1000, 2500, 5000};
+        const uint32_t reg_samples = cfg.quick ? 200u : cfg.regime_samples;
+
+        for (uint32_t n : ns) {
+            const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+            for (uint32_t f : fs) {
+                run_lookup_and_pipelines_for_cell(
+                    cfg, ctx, *out, tbl, f, "periodic",
+                    {"ingest_only", "fusion_tick_only", "hybrid_cycle"},
+                    main_pipes, reg_samples, true, cfg.cold_cache
+                );
+            }
+        }
+    }
+
+    if (cfg.mode == "tail" || cfg.mode == "all") {
+        // Explicit selected N x F cells for unbatched >=10k-sample tail metrics:
+        // 1) (N=1000, F=100, dense, periodic): single CAN bus (100 Hz/ch, L1/L2)
+        // 2) (N=10000, F=1000, dense, periodic): mid-scale L3-resident
+        // 3) (N=10000, F=natural=3100, dense, natural): multi-rate periodic traffic
+        // 4) (N=50000, F=1000, sparse, periodic): sparse-ID L3 boundary
+        // 5) (N=250000, F=1000, dense, periodic): L3-spilling tail regime (ingest, fusion, hybrid)
+        struct TailCell {
+            uint32_t             n;
+            uint32_t             f;
+            bench::IdMappingMode map;
+            std::string          traffic;
+            std::vector<std::string> wls;
+        };
+        std::vector<TailCell> cells;
+        if (cfg.quick) {
+            cells = {
+                {1000u, 100u, bench::IdMappingMode::Dense, "periodic", {"ingest_only", "fusion_tick_only", "hybrid_cycle", "branch_heavy"}},
+                {10000u, 0u, bench::IdMappingMode::Dense, "natural", {"ingest_only", "fusion_tick_only", "hybrid_cycle", "branch_heavy"}},
+                {50000u, 1000u, bench::IdMappingMode::Sparse, "periodic", {"ingest_only", "hybrid_cycle"}}
+            };
+        } else {
+            cells = {
+                {1000u, 100u, bench::IdMappingMode::Dense, "periodic", {"ingest_only", "fusion_tick_only", "hybrid_cycle", "branch_heavy"}},
+                {10000u, 1000u, bench::IdMappingMode::Dense, "periodic", {"ingest_only", "fusion_tick_only", "hybrid_cycle", "branch_heavy"}},
+                {10000u, 0u, bench::IdMappingMode::Dense, "natural", {"ingest_only", "fusion_tick_only", "hybrid_cycle", "branch_heavy"}},
+                {50000u, 1000u, bench::IdMappingMode::Sparse, "periodic", {"ingest_only", "hybrid_cycle"}},
+                {250000u, 1000u, bench::IdMappingMode::Dense, "periodic", {"ingest_only", "fusion_tick_only", "hybrid_cycle"}}
+            };
+        }
+        const uint32_t samp = cfg.quick ? 200u : cfg.tail_samples;
+        for (const auto& cell : cells) {
+            const auto tbl = bench::SignalTable::make_synthetic(cell.n, cell.map, 42ULL);
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, cell.f, cell.traffic,
+                cell.wls, main_pipes, samp, false, cfg.cold_cache
+            );
+        }
+    }
+
+    if (cfg.mode == "branch" || cfg.mode == "all") {
+        const std::vector<uint32_t> ns = cfg.quick
+            ? std::vector<uint32_t>{1000, 50000, 250000}
+            : std::vector<uint32_t>{1000, 10000, 50000, 100000, 250000};
+        const uint32_t samp = cfg.quick ? 200u : 1000u;
+        for (uint32_t n : ns) {
+            const auto tbl = bench::SignalTable::make_synthetic(n, mappings.front(), 42ULL);
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, 5000u, cfg.traffic_arg,
+                {"branch_heavy"}, main_pipes, samp, false, cfg.cold_cache
+            );
+        }
+    }
+
+    if (cfg.mode == "churn" || cfg.mode == "all") {
+        const std::vector<uint32_t> ns = cfg.quick
+            ? std::vector<uint32_t>{25000}
+            : std::vector<uint32_t>{25000, 250000};
+        const std::vector<uint32_t> densities = cfg.quick
+            ? std::vector<uint32_t>{1, 50}
+            : std::vector<uint32_t>{1, 10, 50};
+        const std::vector<uint32_t> rates = cfg.quick
+            ? std::vector<uint32_t>{1, 50}
+            : std::vector<uint32_t>{1, 10, 50};
+        const uint32_t samp = cfg.quick ? 200u : 1000u;
+        if (run_churn_matrix(cfg, ctx, *out, ns, densities, rates, samp) != 0) {
+            return 1;
+        }
+    }
+
+    if (cfg.mode == "cold") {
+        const std::vector<uint32_t> ns = cfg.quick
+            ? std::vector<uint32_t>{10000, 250000}
+            : std::vector<uint32_t>{10000, 50000, 250000};
+        const uint32_t samp = cfg.quick ? 100u : 300u;
+        for (uint32_t n : ns) {
+            const auto tbl = bench::SignalTable::make_synthetic(n, mappings.front(), 42ULL);
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, 5000u, cfg.traffic_arg,
+                {"fusion_tick_only", "branch_heavy"}, main_pipes, samp, false, true
+            );
+        }
+    }
+
+    if (cfg.appendix_2m) {
+        const auto tbl = bench::SignalTable::make_synthetic(2'000'000u, bench::IdMappingMode::Dense, 42ULL);
+        const uint32_t samp = cfg.quick ? 50u : 200u;
+        run_lookup_and_pipelines_for_cell(
+            cfg, ctx, *out, tbl, 20'000u, "periodic",
+            {"fusion_tick_only", "branch_heavy"},
+            {"OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"},
+            samp, false, cfg.cold_cache
+        );
+    }
+
+    if (!meta_path.empty()) {
+        bench::write_metadata_json(
+            meta_path,
+            cfg.mode,
+            cfg.raw_cli,
+            ctx.timer_overhead_ns,
+            ctx.recorded_pipeline_order,
+            ctx.last_signal_table_bytes,
+            ctx.footprints,
+            ctx.branch_summaries,
+            ctx.has_access_stats ? &ctx.access_stats : nullptr,
+            &env_check
+        );
     }
 
     return 0;

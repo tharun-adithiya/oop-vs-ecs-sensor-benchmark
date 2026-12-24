@@ -10,6 +10,8 @@
 
 namespace bench {
 
+class SignalTable;
+
 struct alignas(16) CanFrame {
     uint64_t timestamp_ns;
     uint32_t can_id;
@@ -154,12 +156,25 @@ class ISensorPipeline {
 public:
     virtual ~ISensorPipeline() = default;
     virtual const char* name() const noexcept = 0;
+    virtual const char* display_name() const noexcept { return name(); }
+    virtual const char* legacy_name() const noexcept { return name(); }
+
     virtual void init(uint32_t num_sensors) = 0;
+    virtual void init_with_table(const SignalTable& table) = 0;
 
     virtual void process_batch(const std::vector<CanFrame>& frames) = 0;
     virtual void run_fusion_tick(uint64_t now_ns, uint64_t timeout_ns) = 0;
     virtual void run_branch_heavy_tick(uint64_t now_ns) = 0;
     virtual uint64_t run_churn_tick(uint32_t churn_percent, uint32_t tick_idx) = 0;
+
+    // Separated density-preserving churn phases (Amendment 4)
+    virtual void init_churn_state(uint32_t density_percent, uint64_t seed = 42ULL) = 0;
+    virtual void churn_toggle_phase(uint32_t churn_percent) = 0;
+    virtual uint64_t churn_consume_phase() const = 0;
+
+    virtual std::size_t bytes_per_entity() const noexcept { return 0; }
+    virtual std::size_t working_set_bytes() const noexcept { return 0; }
+    virtual std::size_t hot_working_set_bytes() const noexcept { return 0; }
 
     virtual float get_filtered_value(uint32_t sensor_idx) const = 0;
     virtual float get_fused_value(uint32_t sensor_idx) const = 0;
@@ -173,6 +188,14 @@ std::vector<CanFrame> generate_synthetic_can_trace(uint32_t num_sensors, uint32_
 std::unique_ptr<ISensorPipeline> make_oop_polymorphic_pipeline();
 std::unique_ptr<ISensorPipeline> make_oop_encapsulated_pipeline();
 std::unique_ptr<ISensorPipeline> make_oop_hot_cold_pipeline();
+std::unique_ptr<ISensorPipeline> make_manual_soa_index_list_pipeline();
+std::unique_ptr<ISensorPipeline> make_manual_soa_bitset_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_flag_only_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_owning_group_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_view_get_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_pool_get_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_registry_get_pipeline();
+std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name);
 
 } // namespace bench
