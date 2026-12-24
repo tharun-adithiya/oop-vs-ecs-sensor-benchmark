@@ -170,7 +170,8 @@ AccessFreqStats compute_access_freq_stats(
     uint64_t sum_100 = 0, cnt_100 = 0;
 
     for (const auto& e : entries) {
-        const uint32_t c = pipe.get_update_count(e.dense_idx);
+        const uint32_t raw_c = pipe.get_update_count(e.dense_idx);
+        const uint32_t c     = (raw_c > 0u) ? (raw_c - 1u) : 0u; // exclude 1 priming update
         counts.push_back(c);
         if (e.period_ms <= 10u) {
             sum_10 += c;
@@ -197,6 +198,31 @@ AccessFreqStats compute_access_freq_stats(
     af.mean_50ms_hz  = cnt_50  ? (static_cast<double>(sum_50)  / static_cast<double>(cnt_50))  / sim_s : 0.0;
     af.mean_100ms_hz = cnt_100 ? (static_cast<double>(sum_100) / static_cast<double>(cnt_100)) / sim_s : 0.0;
     return af;
+}
+
+EnvCheckResult check_benchmark_env() {
+    EnvCheckResult r{};
+    r.governor = read_trimmed_file("/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor");
+    if (r.governor == "unknown") {
+        r.governor = read_trimmed_file("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor");
+    }
+    r.paranoid = read_trimmed_file("/proc/sys/kernel/perf_event_paranoid");
+
+    if (r.governor != "performance") {
+        r.ok = false;
+        r.reasons.push_back("governor=" + r.governor + " (expected performance)");
+    }
+    try {
+        const int p = std::stoi(r.paranoid);
+        if (p > 1) {
+            r.ok = false;
+            r.reasons.push_back("perf_event_paranoid=" + r.paranoid + " (expected <= 1)");
+        }
+    } catch (...) {
+        r.ok = false;
+        r.reasons.push_back("perf_event_paranoid=" + r.paranoid + " (unparseable)");
+    }
+    return r;
 }
 
 std::string current_affinity_mask_string() {
@@ -226,7 +252,8 @@ void write_metadata_json(
     uint32_t signal_table_bytes,
     const std::vector<PipelineFootprint>& footprints,
     const std::vector<std::pair<std::string, BranchFractions>>& branch_summaries,
-    const AccessFreqStats* access_stats
+    const AccessFreqStats* access_stats,
+    const EnvCheckResult* env_check
 ) {
     std::ofstream ofs(json_path);
     if (!ofs.is_open()) {
@@ -236,15 +263,23 @@ void write_metadata_json(
     struct utsname uts{};
     uname(&uts);
 
-    const std::string governor = read_trimmed_file("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor");
+    const std::string governor = read_trimmed_file("/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor");
     const std::string smt      = read_trimmed_file("/sys/devices/system/cpu/smt/active");
     const std::string boost    = read_trimmed_file("/sys/devices/system/cpu/cpufreq/boost");
     const std::string thp      = read_trimmed_file("/sys/kernel/mm/transparent_hugepage/enabled");
     const std::string paranoid = read_trimmed_file("/proc/sys/kernel/perf_event_paranoid");
+    const EnvCheckResult local_env = env_check ? *env_check : check_benchmark_env();
 
     ofs << std::fixed << std::setprecision(4);
     ofs << "{\n";
     ofs << "  \"mode\": \"" << json_escape(mode_desc) << "\",\n";
+    ofs << "  \"env_valid\": " << (local_env.ok ? "true" : "false") << ",\n";
+    ofs << "  \"env_guard_reasons\": [";
+    for (std::size_t i = 0; i < local_env.reasons.size(); ++i) {
+        if (i > 0) ofs << ", ";
+        ofs << "\"" << json_escape(local_env.reasons[i]) << "\"";
+    }
+    ofs << "],\n";
     ofs << "  \"cli_args\": \"" << json_escape(cli_args) << "\",\n";
     ofs << "  \"git_commit\": \"" << json_escape(BENCH_GIT_COMMIT) << "\",\n";
     ofs << "  \"compiler\": \"" << json_escape(BENCH_COMPILER_VERSION) << "\",\n";

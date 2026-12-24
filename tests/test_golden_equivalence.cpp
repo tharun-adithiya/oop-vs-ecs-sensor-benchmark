@@ -67,7 +67,9 @@ int main() {
         "Manual_SoA_Bitset",
         "ECS_EnTT",
         "ECS_EnTT_FlagOnly",
-        "ECS_EnTT_OwningGroup"
+        "ECS_EnTT_OwningGroup",
+        "ECS_EnTT_ViewGet",
+        "ECS_EnTT_RegistryGet"
     };
 
     for (const auto& name : variants) {

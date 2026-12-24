@@ -193,6 +193,9 @@ std::unique_ptr<ISensorPipeline> make_manual_soa_bitset_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_flag_only_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_owning_group_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_view_get_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_pool_get_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_registry_get_pipeline();
 std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name);
 
 } // namespace bench

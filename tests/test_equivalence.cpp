@@ -18,7 +18,9 @@ int main(int argc, char** argv) {
         "Manual_SoA_Bitset",
         "ECS_EnTT",
         "ECS_EnTT_FlagOnly",
-        "ECS_EnTT_OwningGroup"
+        "ECS_EnTT_OwningGroup",
+        "ECS_EnTT_ViewGet",
+        "ECS_EnTT_RegistryGet"
     };
 
     std::vector<uint32_t> sensor_counts = {10, 100, 1000, 10000};

@@ -26,19 +26,30 @@ enum class EcsChurnMode {
     OwningGroup
 };
 
-template <EcsChurnMode Mode>
+enum class EcsIngestAccess {
+    ViewGet,
+    CachedPoolGet,
+    RegistryGet
+};
+
+// Headline idiomatic path uses CachedPoolGet (auto& pool = *hot_pool_; pool.get(e)).
+template <EcsChurnMode Mode, EcsIngestAccess IngestAccess = EcsIngestAccess::CachedPoolGet>
 class EcsEnttPipeline final : public ISensorPipeline {
 public:
     const char* name() const noexcept override {
-        if constexpr (Mode == EcsChurnMode::TagAddRemove) return "ECS_EnTT";
-        if constexpr (Mode == EcsChurnMode::FlagOnly)     return "ECS_EnTT_FlagOnly";
-        if constexpr (Mode == EcsChurnMode::OwningGroup)  return "ECS_EnTT_OwningGroup";
+        if constexpr (IngestAccess == EcsIngestAccess::ViewGet)     return "ECS_EnTT_ViewGet";
+        if constexpr (IngestAccess == EcsIngestAccess::RegistryGet) return "ECS_EnTT_RegistryGet";
+        if constexpr (Mode == EcsChurnMode::TagAddRemove)           return "ECS_EnTT";
+        if constexpr (Mode == EcsChurnMode::FlagOnly)               return "ECS_EnTT_FlagOnly";
+        if constexpr (Mode == EcsChurnMode::OwningGroup)            return "ECS_EnTT_OwningGroup";
     }
 
     const char* display_name() const noexcept override {
-        if constexpr (Mode == EcsChurnMode::TagAddRemove) return "ECS (EnTT Tag)";
-        if constexpr (Mode == EcsChurnMode::FlagOnly)     return "ECS (EnTT Flag-Only)";
-        if constexpr (Mode == EcsChurnMode::OwningGroup)  return "ECS (EnTT Owning Group)";
+        if constexpr (IngestAccess == EcsIngestAccess::ViewGet)     return "ECS (EnTT view::get)";
+        if constexpr (IngestAccess == EcsIngestAccess::RegistryGet) return "ECS (EnTT registry::get)";
+        if constexpr (Mode == EcsChurnMode::TagAddRemove)           return "ECS (EnTT Tag)";
+        if constexpr (Mode == EcsChurnMode::FlagOnly)               return "ECS (EnTT Flag-Only)";
+        if constexpr (Mode == EcsChurnMode::OwningGroup)            return "ECS (EnTT Owning Group)";
     }
 
     void init(uint32_t num_sensors) override {
@@ -183,38 +194,86 @@ public:
 
 private:
     [[gnu::noinline]] void process_batch_table(const std::vector<CanFrame>& frames) {
-        auto view = registry_.view<HotSensorRecord>();
         uint32_t idx = 0;
         float val = 0.0f;
         uint8_t flags = 0;
-        for (const auto& frame : frames) {
-            if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
-                const entt::entity target = entities_[idx];
-                auto& hot = view.get<HotSensorRecord>(target);
-                compute_sensor_step(
-                    val, flags, frame.timestamp_ns, hot.alpha,
-                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
-                    hot.update_count, hot.status_flags
-                );
+        if constexpr (IngestAccess == EcsIngestAccess::ViewGet) {
+            auto view = registry_.view<HotSensorRecord>();
+            for (const auto& frame : frames) {
+                if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                    auto& hot = view.get<HotSensorRecord>(entities_[idx]);
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, hot.alpha,
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags
+                    );
+                }
+            }
+        } else if constexpr (IngestAccess == EcsIngestAccess::CachedPoolGet) {
+            auto& pool = *hot_pool_;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                    auto& hot = pool.get(entities_[idx]);
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, hot.alpha,
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags
+                    );
+                }
+            }
+        } else {
+            for (const auto& frame : frames) {
+                if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                    auto& hot = registry_.get<HotSensorRecord>(entities_[idx]);
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, hot.alpha,
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags
+                    );
+                }
             }
         }
     }
 
     [[gnu::noinline]] void process_batch_legacy(const std::vector<CanFrame>& frames) {
-        auto view = registry_.view<HotSensorRecord>();
         const auto count = static_cast<uint32_t>(entities_.size());
         uint32_t idx = 0;
         float val = 0.0f;
         uint8_t flags = 0;
-        for (const auto& frame : frames) {
-            if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
-                const entt::entity target = entities_[idx];
-                auto& hot = view.get<HotSensorRecord>(target);
-                compute_sensor_step(
-                    val, flags, frame.timestamp_ns, hot.alpha,
-                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
-                    hot.update_count, hot.status_flags
-                );
+        if constexpr (IngestAccess == EcsIngestAccess::ViewGet) {
+            auto view = registry_.view<HotSensorRecord>();
+            for (const auto& frame : frames) {
+                if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                    auto& hot = view.get<HotSensorRecord>(entities_[idx]);
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, hot.alpha,
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags
+                    );
+                }
+            }
+        } else if constexpr (IngestAccess == EcsIngestAccess::CachedPoolGet) {
+            auto& pool = *hot_pool_;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                    auto& hot = pool.get(entities_[idx]);
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, hot.alpha,
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags
+                    );
+                }
+            }
+        } else {
+            for (const auto& frame : frames) {
+                if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                    auto& hot = registry_.get<HotSensorRecord>(entities_[idx]);
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, hot.alpha,
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags
+                    );
+                }
             }
         }
     }
@@ -224,7 +283,8 @@ private:
         entities_.clear();
         entities_.resize(num_sensors);
 
-        registry_.storage<HotSensorRecord>().reserve(num_sensors);
+        hot_pool_ = &registry_.storage<HotSensorRecord>();
+        hot_pool_->reserve(num_sensors);
         registry_.storage<ColdDiagnosticComponent>().reserve(num_sensors);
 
         for (uint32_t i = 0; i < num_sensors; ++i) {
@@ -275,6 +335,7 @@ private:
     }
 
     entt::registry            registry_;
+    entt::storage_for_t<HotSensorRecord>* hot_pool_ = nullptr;
     std::vector<entt::entity> entities_;
     SignalTable               table_;
     bool                      use_table_  = false;
@@ -296,6 +357,18 @@ std::unique_ptr<ISensorPipeline> make_ecs_entt_owning_group_pipeline() {
     return std::make_unique<EcsEnttPipeline<EcsChurnMode::OwningGroup>>();
 }
 
+std::unique_ptr<ISensorPipeline> make_ecs_entt_view_get_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::ViewGet>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_ecs_entt_pool_get_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::CachedPoolGet>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_ecs_entt_registry_get_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::RegistryGet>>();
+}
+
 std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name) {
     if (name == "OOP_Polymorphic" || name == "poly")             return make_oop_polymorphic_pipeline();
     if (name == "OOP_Encapsulated" || name == "encap")           return make_oop_encapsulated_pipeline();
@@ -307,6 +380,9 @@ std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name) 
         return make_ecs_entt_pipeline();
     if (name == "ECS_EnTT_FlagOnly")                             return make_ecs_entt_flag_only_pipeline();
     if (name == "ECS_EnTT_OwningGroup")                          return make_ecs_entt_owning_group_pipeline();
+    if (name == "ECS_EnTT_ViewGet")                              return make_ecs_entt_view_get_pipeline();
+    if (name == "ECS_EnTT_PoolGet")                              return make_ecs_entt_pool_get_pipeline();
+    if (name == "ECS_EnTT_RegistryGet")                          return make_ecs_entt_registry_get_pipeline();
     throw std::invalid_argument("Unknown pipeline name: " + name);
 }
 

@@ -50,6 +50,13 @@ struct AccessFreqStats {
     double   mean_100ms_hz = 0.0;
 };
 
+struct EnvCheckResult {
+    bool                     ok = true;
+    std::string              governor;
+    std::string              paranoid;
+    std::vector<std::string> reasons;
+};
+
 struct PipelineFootprint {
     std::string name;
     std::string display_name;
@@ -91,6 +98,9 @@ AccessFreqStats compute_access_freq_stats(
     double total_sim_seconds
 );
 
+/// Checks measurement environment preconditions (governor=performance, paranoid<=1).
+EnvCheckResult check_benchmark_env();
+
 /// Reads CPU affinity mask of current process (e.g., "3" or "0-11").
 std::string current_affinity_mask_string();
 
@@ -104,7 +114,8 @@ void write_metadata_json(
     uint32_t signal_table_bytes,
     const std::vector<PipelineFootprint>& footprints,
     const std::vector<std::pair<std::string, BranchFractions>>& branch_summaries,
-    const AccessFreqStats* access_stats = nullptr
+    const AccessFreqStats* access_stats = nullptr,
+    const EnvCheckResult* env_check = nullptr
 );
 
 struct MeasureOptions {
@@ -172,6 +183,7 @@ BenchStats measure_workload(PreFn&& pre_fn, WorkFn&& work_fn, const MeasureOptio
     std::vector<double> samples_ns;
     samples_ns.reserve(opts.samples);
 
+    const auto wall_t0 = std::chrono::steady_clock::now();
     struct rusage ru_before{};
     struct rusage ru_after{};
     getrusage(RUSAGE_SELF, &ru_before);
@@ -216,6 +228,7 @@ BenchStats measure_workload(PreFn&& pre_fn, WorkFn&& work_fn, const MeasureOptio
 
     const uint64_t allocs_after = opts.read_allocs ? opts.read_allocs() : 0ULL;
     getrusage(RUSAGE_SELF, &ru_after);
+    const double wall_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - wall_t0).count();
 
     std::sort(samples_ns.begin(), samples_ns.end());
     const std::size_t n = samples_ns.size();
@@ -243,8 +256,8 @@ BenchStats measure_workload(PreFn&& pre_fn, WorkFn&& work_fn, const MeasureOptio
     st.nvcsw         = ru_after.ru_nvcsw - ru_before.ru_nvcsw;
     st.majflt        = ru_after.ru_majflt - ru_before.ru_majflt;
     st.minflt        = ru_after.ru_minflt - ru_before.ru_minflt;
-    // Flag noisy runs (major page faults or involuntary preemptions), never drop them
-    const long max_expected_nivcsw = static_cast<long>(std::max<uint32_t>(2u, opts.samples / 500u));
+    // Flag noisy runs (major page faults or > 50 involuntary preemptions/sec), never drop them
+    const long max_expected_nivcsw = std::max<long>(5L, static_cast<long>(wall_s * 50.0));
     st.noisy_flag    = (st.majflt > 0) || (st.nivcsw > max_expected_nivcsw);
     return st;
 }

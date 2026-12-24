@@ -17,10 +17,11 @@ import numpy as np
 import pandas as pd
 
 
-def check_env():
+def check_env(core=3, sibling=9):
     info = {}
     for key, path in [
-        ("governor", "/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor"),
+        ("governor", f"/sys/devices/system/cpu/cpu{core}/cpufreq/scaling_governor"),
+        ("sibling_governor", f"/sys/devices/system/cpu/cpu{sibling}/cpufreq/scaling_governor"),
         ("smt_active", "/sys/devices/system/cpu/smt/active"),
         ("boost", "/sys/devices/system/cpu/cpufreq/boost"),
         ("thp", "/sys/kernel/mm/transparent_hugepage/enabled"),
@@ -30,6 +31,35 @@ def check_env():
             info[key] = Path(path).read_text().strip()
         except OSError:
             info[key] = "unknown"
+
+    # Measure 1-second pre-run idle on SMT sibling via mpstat -P core,sibling
+    sib_busy = 0.0
+    try:
+        res = subprocess.run(
+            ["mpstat", "-P", f"{core},{sibling}", "1", "1"],
+            capture_output=True, text=True, check=False
+        )
+        for line in res.stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 12 and parts[1] == str(sibling):
+                sib_busy = max(sib_busy, 100.0 - float(parts[-1]))
+    except Exception:
+        sib_busy = 100.0
+    info["pre_run_sibling_busy_pct"] = round(sib_busy, 2)
+
+    reasons = []
+    if info["governor"] != "performance":
+        reasons.append(f"governor={info['governor']} (expected performance)")
+    try:
+        if int(info["perf_paranoid"]) > 1:
+            reasons.append(f"perf_event_paranoid={info['perf_paranoid']} (expected <= 1)")
+    except ValueError:
+        reasons.append(f"perf_event_paranoid={info['perf_paranoid']} (unparseable)")
+    if sib_busy > 5.0:
+        reasons.append(f"SMT sibling CPU {sibling} busy={sib_busy:.2f}% (> 5%)")
+
+    info["env_valid"] = (len(reasons) == 0)
+    info["env_guard_reasons"] = reasons
     return info
 
 
@@ -84,17 +114,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", default="build/sensor_bench")
     ap.add_argument("--mode", default="all", choices=["all", "regime", "tail", "churn", "branch", "cold"])
-    ap.add_argument("--launches", type=int, default=5)
+    ap.add_argument("--launches", type=int, default=10)
     ap.add_argument("--core", type=int, default=3)
     ap.add_argument("--sibling", type=int, default=9)
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--force-env", action="store_true")
     ap.add_argument("--out-dir", default="results_hardened")
     args = ap.parse_args()
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    env_info = check_env()
+    env_info = check_env(args.core, args.sibling)
     print(f"Environment: {env_info}")
+    if not env_info["env_valid"] and not args.force_env:
+        print(f"[ENV_GUARD] Refusing to run: {env_info['env_guard_reasons']}. Pass --force-env to mark results INVALID.", file=sys.stderr)
+        return 2
 
     launch_dfs = []
     launch_logs = []
@@ -110,6 +144,8 @@ def main():
         ]
         if args.quick:
             cmd.append("--quick")
+        if args.force_env:
+            cmd.append("--force-env")
         rc, elapsed, sib_busy = run_with_mpstat(cmd, args.core, args.sibling)
         if rc != 0:
             print(f"Launch {r} failed with exit {rc}", file=sys.stderr)
@@ -118,6 +154,8 @@ def main():
         print(f"[Launch {r}/{args.launches}] elapsed={elapsed:.2f}s, sibling_cpu{args.sibling}_max_busy={sib_busy:.2f}%"
               + (" [NOISY_SIBLING]" if sib_noisy else ""))
         df = pd.read_csv(csv_path)
+        if not env_info["env_valid"]:
+            df["env_valid"] = "INVALID"
         df["sibling_busy_pct"] = sib_busy
         df["sibling_noisy"] = int(sib_noisy)
         launch_dfs.append(df)
@@ -129,7 +167,7 @@ def main():
 
     # Aggregate median-of-medians + bootstrap 95% CI on speedup vs OOP_Encapsulated
     group_cols = [
-        "pipeline", "display_name", "workload", "stage", "mapping_mode",
+        "env_valid", "pipeline", "display_name", "workload", "stage", "mapping_mode",
         "traffic_mode", "num_sensors", "frames_per_tick", "implied_channel_hz",
         "density_pct", "churn_pct", "cold_cache"
     ]
