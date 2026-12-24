@@ -1,0 +1,204 @@
+>>> OOP_Polymorphic ingest N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_Polymorphic ingest 250000 20000':
+
+       285,770,511      cycles                                                                  (82.29%)
+       505,132,093      instructions                                                            (83.11%)
+         8,704,141      L1-dcache-load-misses                                                   (83.92%)
+         3,060,195      l2_cache_req_stat.ls_rd_blk_c                                           (83.89%)
+         1,133,833      dTLB-load-misses                                                        (83.89%)
+         2,062,003      branch-misses                                                           (82.90%)
+
+       0.063331436 seconds time elapsed
+
+       0.043205000 seconds user
+       0.023109000 seconds sys
+
+
+>>> OOP_Polymorphic fusion N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_Polymorphic fusion 250000 20000':
+
+     5,253,799,982      cycles                                                                  (83.32%)
+     6,816,774,805      instructions                                                            (83.31%)
+       584,647,391      L1-dcache-load-misses                                                   (83.31%)
+       333,170,211      l2_cache_req_stat.ls_rd_blk_c                                           (83.32%)
+        34,645,615      dTLB-load-misses                                                        (83.38%)
+        41,242,654      branch-misses                                                           (83.36%)
+
+       1.143159739 seconds time elapsed
+
+       1.114016000 seconds user
+       0.029000000 seconds sys
+
+
+>>> OOP_Polymorphic branch N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_Polymorphic branch 250000 20000':
+
+     2,764,863,549      cycles                                                                  (83.31%)
+     3,562,094,653      instructions                                                            (83.31%)
+       301,960,450      L1-dcache-load-misses                                                   (83.31%)
+       200,429,331      l2_cache_req_stat.ls_rd_blk_c                                           (83.31%)
+        19,084,579      dTLB-load-misses                                                        (83.42%)
+        32,227,219      branch-misses                                                           (83.34%)
+
+       0.603655891 seconds time elapsed
+
+       0.575638000 seconds user
+       0.027982000 seconds sys
+
+
+>>> OOP_Encapsulated ingest N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_Encapsulated ingest 250000 20000':
+
+       236,611,957      cycles                                                                  (82.47%)
+       438,531,455      instructions                                                            (82.47%)
+         7,766,475      L1-dcache-load-misses                                                   (82.46%)
+         2,226,621      l2_cache_req_stat.ls_rd_blk_c                                           (84.32%)
+         1,007,765      dTLB-load-misses                                                        (84.42%)
+         2,237,428      branch-misses                                                           (83.85%)
+
+       0.051911310 seconds time elapsed
+
+       0.029950000 seconds user
+       0.021963000 seconds sys
+
+
+>>> OOP_Encapsulated fusion N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_Encapsulated fusion 250000 20000':
+
+     8,137,954,940      cycles                                                                  (83.34%)
+     6,253,230,696      instructions                                                            (83.33%)
+       777,852,241      L1-dcache-load-misses                                                   (83.33%)
+       527,210,823      l2_cache_req_stat.ls_rd_blk_c                                           (83.34%)
+        34,235,852      dTLB-load-misses                                                        (83.33%)
+        41,895,408      branch-misses                                                           (83.33%)
+
+       1.764498821 seconds time elapsed
+
+       1.740290000 seconds user
+       0.023990000 seconds sys
+
+
+>>> OOP_Encapsulated branch N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_Encapsulated branch 250000 20000':
+
+     2,408,048,238      cycles                                                                  (83.33%)
+     3,243,093,622      instructions                                                            (83.33%)
+       280,366,118      L1-dcache-load-misses                                                   (83.33%)
+       180,361,667      l2_cache_req_stat.ls_rd_blk_c                                           (83.32%)
+        16,415,628      dTLB-load-misses                                                        (83.35%)
+        32,944,564      branch-misses                                                           (83.34%)
+
+       0.522446913 seconds time elapsed
+
+       0.495386000 seconds user
+       0.026966000 seconds sys
+
+
+>>> OOP_HotColdSplit ingest N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_HotColdSplit ingest 250000 20000':
+
+       239,511,647      cycles                                                                  (82.67%)
+       435,150,220      instructions                                                            (82.67%)
+         7,395,339      L1-dcache-load-misses                                                   (82.65%)
+         2,108,098      l2_cache_req_stat.ls_rd_blk_c                                           (84.22%)
+            84,480      dTLB-load-misses                                                        (84.59%)
+         2,235,640      branch-misses                                                           (83.19%)
+
+       0.052482393 seconds time elapsed
+
+       0.027728000 seconds user
+       0.024757000 seconds sys
+
+
+>>> OOP_HotColdSplit fusion N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_HotColdSplit fusion 250000 20000':
+
+     2,399,692,803      cycles                                                                  (83.29%)
+     6,244,349,762      instructions                                                            (83.29%)
+       263,743,142      L1-dcache-load-misses                                                   (83.28%)
+         1,530,774      l2_cache_req_stat.ls_rd_blk_c                                           (83.32%)
+           713,443      dTLB-load-misses                                                        (83.48%)
+        41,328,859      branch-misses                                                           (83.34%)
+
+       0.521016290 seconds time elapsed
+
+       0.494974000 seconds user
+       0.025998000 seconds sys
+
+
+>>> OOP_HotColdSplit branch N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single OOP_HotColdSplit branch 250000 20000':
+
+     1,635,391,887      cycles                                                                  (83.35%)
+     3,231,807,098      instructions                                                            (83.36%)
+       136,882,978      L1-dcache-load-misses                                                   (83.34%)
+         1,207,837      l2_cache_req_stat.ls_rd_blk_c                                           (83.36%)
+           256,514      dTLB-load-misses                                                        (83.35%)
+        32,741,686      branch-misses                                                           (83.25%)
+
+       0.354930810 seconds time elapsed
+
+       0.323909000 seconds user
+       0.030991000 seconds sys
+
+
+>>> ECS_EnTT ingest N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single ECS_EnTT ingest 250000 20000':
+
+       336,778,896      cycles                                                                  (83.18%)
+       556,698,914      instructions                                                            (83.56%)
+        10,643,647      L1-dcache-load-misses                                                   (83.56%)
+         4,100,930      l2_cache_req_stat.ls_rd_blk_c                                           (83.56%)
+           414,586      dTLB-load-misses                                                        (83.55%)
+         2,625,661      branch-misses                                                           (82.58%)
+
+       0.073525357 seconds time elapsed
+
+       0.039271000 seconds user
+       0.034236000 seconds sys
+
+
+>>> ECS_EnTT fusion N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single ECS_EnTT fusion 250000 20000':
+
+     3,604,054,955      cycles                                                                  (83.33%)
+     9,944,322,993      instructions                                                            (83.33%)
+       267,544,011      L1-dcache-load-misses                                                   (83.33%)
+         9,613,224      l2_cache_req_stat.ls_rd_blk_c                                           (83.32%)
+         3,593,932      dTLB-load-misses                                                        (83.32%)
+        41,871,867      branch-misses                                                           (83.37%)
+
+       0.786144776 seconds time elapsed
+
+       0.751088000 seconds user
+       0.035004000 seconds sys
+
+
+>>> ECS_EnTT branch N=250000
+
+ Performance counter stats for '/home/tharun/baseline-build/build/sensor_bench --single ECS_EnTT branch 250000 20000':
+
+     2,246,986,908      cycles                                                                  (83.18%)
+     5,176,999,988      instructions                                                            (83.33%)
+       139,936,064      L1-dcache-load-misses                                                   (83.38%)
+         5,263,275      l2_cache_req_stat.ls_rd_blk_c                                           (83.38%)
+         1,894,791      dTLB-load-misses                                                        (83.38%)
+        33,162,402      branch-misses                                                           (83.34%)
+
+       0.487963291 seconds time elapsed
+
+       0.457942000 seconds user
+       0.029996000 seconds sys
+
+
