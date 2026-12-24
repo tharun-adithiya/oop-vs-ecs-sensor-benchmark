@@ -96,22 +96,54 @@ private:
     uint32_t                 mask_ = 0;
 };
 
-inline DecodedSample decode_can_frame(const CanFrame& frame, const SignalTable& table) noexcept {
+inline bool decode_can_frame_fast(
+    const CanFrame& frame,
+    const SignalTable& table,
+    uint32_t& out_sensor_idx,
+    float& out_physical_val,
+    uint8_t& out_flags
+) noexcept {
     if (frame.dlc < 6) {
-        return {0, 0.0f, 0, false};
+        return false;
     }
     const SignalEntry* entry = table.lookup(frame.can_id);
     if (!entry) {
-        return {0, 0.0f, 0, false};
+        return false;
     }
 
     uint16_t raw_u16 = 0;
     std::memcpy(&raw_u16, &frame.data[0], sizeof(uint16_t));
 
-    const uint8_t flags      = frame.data[2];
-    const float physical_val = static_cast<float>(raw_u16) * entry->scale + entry->offset;
+    out_sensor_idx   = entry->dense_idx;
+    out_physical_val = static_cast<float>(raw_u16) * entry->scale + entry->offset;
+    out_flags        = frame.data[2];
+    return true;
+}
 
-    return DecodedSample{entry->dense_idx, physical_val, flags, true};
+inline DecodedSample decode_can_frame(const CanFrame& frame, const SignalTable& table) noexcept {
+    DecodedSample out{};
+    out.valid = decode_can_frame_fast(frame, table, out.sensor_idx, out.raw_value, out.status_flags);
+    return out;
+}
+
+inline bool decode_can_frame_legacy_fast(
+    const CanFrame& frame,
+    uint32_t num_sensors,
+    uint32_t& out_sensor_idx,
+    float& out_physical_val,
+    uint8_t& out_flags
+) noexcept {
+    if (frame.dlc < 6 || num_sensors == 0) {
+        return false;
+    }
+
+    uint16_t raw_u16 = 0;
+    std::memcpy(&raw_u16, &frame.data[0], sizeof(uint16_t));
+
+    out_flags        = frame.data[2];
+    out_sensor_idx   = frame.can_id % num_sensors;
+    out_physical_val = static_cast<float>(raw_u16) * 0.0125f - 100.0f;
+    return true;
 }
 
 } // namespace bench

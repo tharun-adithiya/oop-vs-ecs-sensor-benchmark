@@ -20,15 +20,6 @@ void init_cold_metadata(ColdMetadata& meta, uint32_t idx) {
     meta.total_fault_count = 0;
 }
 
-inline DecodedSample decode_for_pipeline(
-    const CanFrame& frame,
-    bool use_table,
-    const SignalTable& table,
-    uint32_t count
-) noexcept {
-    return use_table ? decode_can_frame(frame, table) : decode_can_frame(frame, count);
-}
-
 // -----------------------------------------------------------------------------
 // Tier 1: Polymorphic Heap-Allocated OOP
 // -----------------------------------------------------------------------------
@@ -115,11 +106,24 @@ public:
     }
 
     void process_batch(const std::vector<CanFrame>& frames) override {
-        const auto count = static_cast<uint32_t>(nodes_.size());
-        for (const auto& frame : frames) {
-            const DecodedSample s = decode_for_pipeline(frame, use_table_, table_, count);
-            if (s.valid) {
-                nodes_[s.sensor_idx]->on_sample(s.raw_value, s.status_flags, frame.timestamp_ns);
+        if (use_table_) {
+            uint32_t idx = 0;
+            float val = 0.0f;
+            uint8_t flags = 0;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                    nodes_[idx]->on_sample(val, flags, frame.timestamp_ns);
+                }
+            }
+        } else {
+            const auto count = static_cast<uint32_t>(nodes_.size());
+            uint32_t idx = 0;
+            float val = 0.0f;
+            uint8_t flags = 0;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                    nodes_[idx]->on_sample(val, flags, frame.timestamp_ns);
+                }
             }
         }
     }
@@ -252,11 +256,24 @@ public:
     }
 
     void process_batch(const std::vector<CanFrame>& frames) override {
-        const auto count = static_cast<uint32_t>(sensors_.size());
-        for (const auto& frame : frames) {
-            const DecodedSample s = decode_for_pipeline(frame, use_table_, table_, count);
-            if (s.valid) {
-                sensors_[s.sensor_idx].on_sample(s.raw_value, s.status_flags, frame.timestamp_ns);
+        if (use_table_) {
+            uint32_t idx = 0;
+            float val = 0.0f;
+            uint8_t flags = 0;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                    sensors_[idx].on_sample(val, flags, frame.timestamp_ns);
+                }
+            }
+        } else {
+            const auto count = static_cast<uint32_t>(sensors_.size());
+            uint32_t idx = 0;
+            float val = 0.0f;
+            uint8_t flags = 0;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                    sensors_[idx].on_sample(val, flags, frame.timestamp_ns);
+                }
             }
         }
     }
@@ -394,15 +411,32 @@ public:
     }
 
     void process_batch(const std::vector<CanFrame>& frames) override {
-        const auto count = static_cast<uint32_t>(hot_.size());
-        for (const auto& frame : frames) {
-            const DecodedSample s = decode_for_pipeline(frame, use_table_, table_, count);
-            if (s.valid) {
-                auto& h = hot_[s.sensor_idx];
-                compute_sensor_step(
-                    s.raw_value, s.status_flags, frame.timestamp_ns, h.alpha,
-                    h.filtered_value, h.peak_value, h.last_ts_ns, h.update_count, h.status_flags
-                );
+        if (use_table_) {
+            uint32_t idx = 0;
+            float val = 0.0f;
+            uint8_t flags = 0;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                    auto& h = hot_[idx];
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, h.alpha,
+                        h.filtered_value, h.peak_value, h.last_ts_ns, h.update_count, h.status_flags
+                    );
+                }
+            }
+        } else {
+            const auto count = static_cast<uint32_t>(hot_.size());
+            uint32_t idx = 0;
+            float val = 0.0f;
+            uint8_t flags = 0;
+            for (const auto& frame : frames) {
+                if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                    auto& h = hot_[idx];
+                    compute_sensor_step(
+                        val, flags, frame.timestamp_ns, h.alpha,
+                        h.filtered_value, h.peak_value, h.last_ts_ns, h.update_count, h.status_flags
+                    );
+                }
             }
         }
     }

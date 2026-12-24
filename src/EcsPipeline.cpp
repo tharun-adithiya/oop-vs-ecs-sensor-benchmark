@@ -53,23 +53,10 @@ public:
     }
 
     void process_batch(const std::vector<CanFrame>& frames) override {
-        const auto count = static_cast<uint32_t>(entities_.size());
-        auto view        = registry_.view<HotSensorRecord>();
-
-        for (const auto& frame : frames) {
-            const DecodedSample s = use_table_
-                                        ? decode_can_frame(frame, table_)
-                                        : decode_can_frame(frame, count);
-            if (s.valid) {
-                const entt::entity target = entities_[s.sensor_idx];
-                auto& hot = view.get<HotSensorRecord>(target);
-
-                compute_sensor_step(
-                    s.raw_value, s.status_flags, frame.timestamp_ns, hot.alpha,
-                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
-                    hot.update_count, hot.status_flags
-                );
-            }
+        if (use_table_) {
+            process_batch_table(frames);
+        } else {
+            process_batch_legacy(frames);
         }
     }
 
@@ -195,6 +182,43 @@ public:
     }
 
 private:
+    [[gnu::noinline]] void process_batch_table(const std::vector<CanFrame>& frames) {
+        auto view = registry_.view<HotSensorRecord>();
+        uint32_t idx = 0;
+        float val = 0.0f;
+        uint8_t flags = 0;
+        for (const auto& frame : frames) {
+            if (decode_can_frame_fast(frame, table_, idx, val, flags)) {
+                const entt::entity target = entities_[idx];
+                auto& hot = view.get<HotSensorRecord>(target);
+                compute_sensor_step(
+                    val, flags, frame.timestamp_ns, hot.alpha,
+                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                    hot.update_count, hot.status_flags
+                );
+            }
+        }
+    }
+
+    [[gnu::noinline]] void process_batch_legacy(const std::vector<CanFrame>& frames) {
+        auto view = registry_.view<HotSensorRecord>();
+        const auto count = static_cast<uint32_t>(entities_.size());
+        uint32_t idx = 0;
+        float val = 0.0f;
+        uint8_t flags = 0;
+        for (const auto& frame : frames) {
+            if (decode_can_frame_legacy_fast(frame, count, idx, val, flags)) {
+                const entt::entity target = entities_[idx];
+                auto& hot = view.get<HotSensorRecord>(target);
+                compute_sensor_step(
+                    val, flags, frame.timestamp_ns, hot.alpha,
+                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                    hot.update_count, hot.status_flags
+                );
+            }
+        }
+    }
+
     void init_entities(uint32_t num_sensors) {
         registry_.clear();
         entities_.clear();

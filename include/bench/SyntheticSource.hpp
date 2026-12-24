@@ -40,6 +40,9 @@ public:
         return static_cast<double>(frames_per_tick) * 100.0 / static_cast<double>(num_channels);
     }
 
+    /// Natural-rate frames per 10 ms tick derived directly from SignalTable periods.
+    static uint32_t natural_frames_per_tick(const SignalTable& table) noexcept;
+
 private:
     const SignalTable*    table_;
     bool                  legacy_uniform_;

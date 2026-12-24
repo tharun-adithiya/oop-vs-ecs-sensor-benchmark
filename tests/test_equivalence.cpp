@@ -4,12 +4,13 @@
 #include "bench/SyntheticSource.hpp"
 #include "bench/Verification.hpp"
 
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
 
-int main() {
+int main(int argc, char** argv) {
     const std::vector<std::string> candidate_names = {
         "OOP_Polymorphic",
         "Manual_SoA_HotCold",
@@ -20,8 +21,14 @@ int main() {
         "ECS_EnTT_OwningGroup"
     };
 
-    const std::vector<uint32_t> sensor_counts = {10, 100, 1000, 10000};
-    const uint32_t num_frames = 2000;
+    std::vector<uint32_t> sensor_counts = {10, 100, 1000, 10000};
+    uint32_t num_frames = 2000;
+
+    if (argc == 3 && std::string(argv[1]) == "--scale") {
+        const uint32_t n = static_cast<uint32_t>(std::stoul(argv[2]));
+        sensor_counts = {n};
+        num_frames = 20'000;
+    }
 
     // 1. Legacy modulo equivalence across all variants
     for (uint32_t n : sensor_counts) {

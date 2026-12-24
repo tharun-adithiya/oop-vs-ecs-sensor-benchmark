@@ -204,4 +204,15 @@ std::size_t SyntheticSource::next_batch(std::vector<CanFrame>& out, uint32_t max
     return out.size();
 }
 
+uint32_t SyntheticSource::natural_frames_per_tick(const SignalTable& table) noexcept {
+    if (table.empty()) return 0u;
+    double sum_per_tick = 0.0;
+    for (const auto& e : table.entries()) {
+        const uint16_t p = (e.period_ms > 0) ? e.period_ms : 10u;
+        sum_per_tick += 10.0 / static_cast<double>(p);
+    }
+    const uint32_t f = static_cast<uint32_t>(sum_per_tick + 0.5);
+    return f > 0u ? f : 1u;
+}
+
 } // namespace bench

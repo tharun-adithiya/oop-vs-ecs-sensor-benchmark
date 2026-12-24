@@ -34,6 +34,17 @@ endif()
 
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native -g -DNDEBUG -fno-omit-frame-pointer")
 
+execute_process(
+    COMMAND git rev-parse HEAD
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE BENCH_GIT_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+)
+if(NOT BENCH_GIT_COMMIT)
+    set(BENCH_GIT_COMMIT "unknown")
+endif()
+
 # Reusable transport-agnostic core library (no ROS dependency, no global operator new)
 add_library(sensor_core STATIC
     src/CanReplay.cpp
@@ -42,11 +53,21 @@ add_library(sensor_core STATIC
     src/OopPipelines.cpp
     src/EcsPipeline.cpp
     src/Verification.cpp
+    src/Metrics.cpp
 )
 
 target_include_directories(sensor_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(sensor_core PUBLIC EnTT::EnTT yaml-cpp::yaml-cpp)
 target_compile_options(sensor_core PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(sensor_core PRIVATE
+    BENCH_COMPILER_VERSION="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+    BENCH_CMAKE_VERSION="${CMAKE_VERSION}"
+    BENCH_ENTT_VERSION="3.14.0"
+    BENCH_YAML_CPP_VERSION="${yaml-cpp_VERSION}"
+    BENCH_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    BENCH_CXX_FLAGS="${CMAKE_CXX_FLAGS_RELEASE} ${CMAKE_CXX_FLAGS}"
+    BENCH_GIT_COMMIT="${BENCH_GIT_COMMIT}"
+)
 
 # Benchmark executable (owns global operator new allocation counter)
 add_executable(sensor_bench src/main.cpp)
@@ -59,17 +80,41 @@ if(BUILD_TESTING)
     target_link_libraries(test_equivalence PRIVATE sensor_core)
     target_compile_options(test_equivalence PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME equivalence_check COMMAND test_equivalence)
+    set_tests_properties(equivalence_check PROPERTIES LABELS "correctness")
+
+    add_test(NAME equivalence_250k_check COMMAND test_equivalence --scale 250000)
+    set_tests_properties(equivalence_250k_check PROPERTIES LABELS "correctness")
+
+    add_executable(test_golden_equivalence tests/test_golden_equivalence.cpp)
+    target_link_libraries(test_golden_equivalence PRIVATE sensor_core)
+    target_compile_options(test_golden_equivalence PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME golden_equivalence_check COMMAND test_golden_equivalence)
+    set_tests_properties(golden_equivalence_check PROPERTIES LABELS "correctness")
 
     add_executable(test_signal_table tests/test_signal_table.cpp)
     target_link_libraries(test_signal_table PRIVATE sensor_core)
     target_compile_definitions(test_signal_table PRIVATE BENCH_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(test_signal_table PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME signal_table_check COMMAND test_signal_table)
+    set_tests_properties(signal_table_check PROPERTIES LABELS "correctness")
 
     add_executable(test_frame_sources tests/test_frame_sources.cpp)
     target_link_libraries(test_frame_sources PRIVATE sensor_core)
     target_compile_options(test_frame_sources PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME frame_sources_check COMMAND test_frame_sources)
+    set_tests_properties(frame_sources_check PROPERTIES LABELS "correctness")
+
+    add_executable(test_timer_and_metrics tests/test_timer_and_metrics.cpp)
+    target_link_libraries(test_timer_and_metrics PRIVATE sensor_core)
+    target_compile_options(test_timer_and_metrics PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME timer_metrics_check COMMAND test_timer_and_metrics)
+    set_tests_properties(timer_metrics_check PROPERTIES LABELS "correctness")
+
+    add_test(
+        NAME quick_perf_smoke
+        COMMAND sensor_bench --quick --mode regime --out ${CMAKE_CURRENT_BINARY_DIR}/quick_smoke.csv
+    )
+    set_tests_properties(quick_perf_smoke PROPERTIES LABELS "perf")
 endif()
 
 if(BUILD_ROS_NODE)
