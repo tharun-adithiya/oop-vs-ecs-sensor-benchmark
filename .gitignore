@@ -29,3 +29,15 @@ perf.data.old
 .idea/
 *.swp
 *~
+build*/
+.aux
+.log
+.out
+.synctex.gz
+manuscript_final.pdf
+/fig*.pdf
+#keep recorded results even though CSVs are ignored elsewhere
+!results_baseline/*.csv
+!results_baseline/*.csv
+
+
