@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates separated churn (toggle & consume across density x churn rate) and branch-heavy figures from CSV only."""
+"""Regenerates separated churn (headlining D<=5%, C<=5%; appendix D=1..50%) and branch-heavy figures from CSV only."""
 import argparse
 from pathlib import Path
 import pandas as pd
@@ -16,6 +16,60 @@ CHURN_STYLES = {
     "ECS_EnTT_FlagOnly":    {"color": "#9467bd", "marker": "X", "ls": "--", "label": "ECS (EnTT Flag-Only)"},
     "ECS_EnTT_OwningGroup": {"color": "#e377c2", "marker": "*", "ls": "-.", "label": "ECS (EnTT Owning Group)"},
 }
+
+
+def plot_churn_pair(df, n_val, density, out_png, out_pdf, branch_df=None):
+    ncols = 3 if branch_df is not None else 2
+    fig, axes = plt.subplots(1, ncols, figsize=(5.4 * ncols, 4.5))
+
+    for ax, wl, title in [
+        (axes[0], "churn_toggle",  f"(a) Churn Toggle (N = {n_val//1000}k, D = {density}%)"),
+        (axes[1], "churn_consume", f"(b) Churn Consume (N = {n_val//1000}k, D = {density}%)"),
+    ]:
+        sub = df[
+            (df["workload"] == wl) &
+            (df["num_sensors"] == n_val) &
+            (df["density_pct"] == density)
+        ]
+        for pipe, st in CHURN_STYLES.items():
+            pdf = sub[sub["pipeline"] == pipe].sort_values("churn_pct")
+            if pdf.empty:
+                continue
+            ax.plot(
+                pdf["churn_pct"], pdf["median_p50_ns"] / 1000.0,
+                color=st["color"], marker=st["marker"], linestyle=st["ls"],
+                linewidth=1.5, markersize=4.5, label=st["label"]
+            )
+        ax.set_yscale("log")
+        ax.set_title(title)
+        ax.set_xlabel("Per-Tick Churn Rate (% of Active Alerted)")
+        ax.set_ylabel("Median Latency p50 (µs, log)")
+        ax.grid(True, which="both", linestyle=":", alpha=0.5)
+
+    if branch_df is not None:
+        for pipe in ["OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"]:
+            st = CHURN_STYLES[pipe]
+            lbl = "Manual SoA hot/cold" if pipe == "Manual_SoA_HotCold" else st["label"]
+            pdf = branch_df[branch_df["pipeline"] == pipe].sort_values("num_sensors")
+            if pdf.empty:
+                continue
+            axes[2].plot(
+                pdf["num_sensors"], pdf["median_p50_ns"] / 1000.0,
+                color=st["color"], marker=st["marker"], linestyle=st["ls"],
+                linewidth=1.7, markersize=4.8, label=lbl
+            )
+        axes[2].set_xscale("log")
+        axes[2].set_yscale("log")
+        axes[2].set_title("(c) Branch-Heavy Anomaly Filtering (F = 5,000)")
+        axes[2].set_xlabel("Tracked Channels (N)")
+        axes[2].set_ylabel("Median Latency p50 (µs, log)")
+        axes[2].grid(True, which="both", linestyle=":", alpha=0.5)
+
+    axes[0].legend(loc="upper left", ncol=1, frameon=True)
+    plt.tight_layout()
+    plt.savefig(out_png, dpi=300)
+    plt.savefig(out_pdf)
+    plt.close(fig)
 
 
 def main():
@@ -36,62 +90,29 @@ def main():
         "figure.dpi": 300,
     })
 
-    churn_df = pd.read_csv(rdir / "churn_summary.csv")
-    churn_df = churn_df[churn_df["env_valid"] == "VALID"]
+    churn_low_df = pd.read_csv(rdir / "churn_low_summary.csv")
+    churn_low_df = churn_low_df[churn_low_df["env_valid"] == "VALID"]
     branch_df = pd.read_csv(rdir / "branch_summary.csv")
     branch_df = branch_df[branch_df["env_valid"] == "VALID"]
 
-    # Fig 3: (a) Toggle @ N=250k, D=10%, (b) Consume @ N=250k, D=10%, (c) Branch-heavy across N
-    fig, axes = plt.subplots(1, 3, figsize=(16.0, 4.5))
+    # Headline Fig 3: realistic low-density/low-churn regime (D=5%, C<=5%) + Branch-heavy
+    plot_churn_pair(
+        churn_low_df, 250000, 5,
+        odir / "fig3_stress_cases.png", odir / "fig3_stress_cases.pdf",
+        branch_df=branch_df
+    )
 
-    for ax, wl, title in [
-        (axes[0], "churn_toggle",  "(a) Churn Toggle Phase (N = 250k, Density = 10%)"),
-        (axes[1], "churn_consume", "(b) Churn Consume Phase (N = 250k, Density = 10%)"),
-    ]:
-        sub = churn_df[
-            (churn_df["workload"] == wl) &
-            (churn_df["num_sensors"] == 250000) &
-            (churn_df["density_pct"] == 10)
-        ]
-        for pipe, st in CHURN_STYLES.items():
-            pdf = sub[sub["pipeline"] == pipe].sort_values("churn_pct")
-            if pdf.empty:
-                continue
-            ax.plot(
-                pdf["churn_pct"], pdf["median_p50_ns"] / 1000.0,
-                color=st["color"], marker=st["marker"], linestyle=st["ls"],
-                linewidth=1.5, markersize=4.5, label=st["label"]
-            )
-        ax.set_yscale("log")
-        ax.set_title(title)
-        ax.set_xlabel("Per-Tick Churn Rate (% of Active Alerted)")
-        ax.set_ylabel("Median Latency p50 (µs, log)")
-        ax.grid(True, which="both", linestyle=":", alpha=0.5)
-
-    for pipe in ["OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"]:
-        st = CHURN_STYLES[pipe]
-        lbl = "Manual SoA hot/cold" if pipe == "Manual_SoA_HotCold" else st["label"]
-        pdf = branch_df[branch_df["pipeline"] == pipe].sort_values("num_sensors")
-        if pdf.empty:
-            continue
-        axes[2].plot(
-            pdf["num_sensors"], pdf["median_p50_ns"] / 1000.0,
-            color=st["color"], marker=st["marker"], linestyle=st["ls"],
-            linewidth=1.7, markersize=4.8, label=lbl
+    # Appendix Fig 3b: extreme stress churn regime (D=10%, C=1..50%)
+    churn_ext_path = rdir / "churn_summary.csv"
+    if churn_ext_path.exists():
+        churn_ext_df = pd.read_csv(churn_ext_path)
+        churn_ext_df = churn_ext_df[churn_ext_df["env_valid"] == "VALID"]
+        plot_churn_pair(
+            churn_ext_df, 250000, 10,
+            odir / "fig3b_churn_extreme_appendix.png", odir / "fig3b_churn_extreme_appendix.pdf",
+            branch_df=None
         )
-    axes[2].set_xscale("log")
-    axes[2].set_yscale("log")
-    axes[2].set_title("(c) Branch-Heavy Anomaly Filtering (F = 5,000)")
-    axes[2].set_xlabel("Tracked Channels (N)")
-    axes[2].set_ylabel("Median Latency p50 (µs, log)")
-    axes[2].grid(True, which="both", linestyle=":", alpha=0.5)
-
-    axes[0].legend(loc="upper left", ncol=1, frameon=True)
-    plt.tight_layout()
-    plt.savefig(odir / "fig3_stress_cases.png", dpi=300)
-    plt.savefig(odir / "fig3_stress_cases.pdf")
-    plt.close(fig)
-    print("Saved fig3_stress_cases.{png,pdf}")
+    print("Saved fig3_stress_cases.{png,pdf} and fig3b_churn_extreme_appendix.{png,pdf}")
 
 
 if __name__ == "__main__":

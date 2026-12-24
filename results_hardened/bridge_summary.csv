@@ -1,0 +1,92 @@
+env_valid,workload,stage,mapping_mode,traffic_mode,num_sensors,frames_per_tick,implied_channel_hz,density_pct,churn_pct,cold_cache,pipeline,display_name,launches,batched,samples_per_launch,median_p50_ns,iqr_across_launches_ns,median_within_iqr_ns,median_p99_ns,speedup_vs_encap,speedup_ci95_lo,speedup_ci95_hi,noisy_launches,max_nivcsw,max_majflt
+VALID,fusion_tick_only,fusion,dense_id,periodic,100,20000,20000.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,110.0,0.0,1.0,,0.6363636363636364,0.6363636363636364,0.6363636363636364,0,0,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100,20000,20000.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,70.0,0.0,9.0,,1.0,1.0,1.0,0,0,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100,20000,20000.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,70.0,0.0,0.0,,1.0,1.0,1.0,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100,20000,20000.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,90.0,0.0,9.0,,0.7777777777777778,0.7777777777777778,0.7777777777777778,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,1172.0,10.5,100.5,,0.7521331058020477,0.741497406595845,0.7602389078498294,0,2,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,716.0,19.75,86.0,,1.231145251396648,1.2087378640776698,1.2693198263386396,0,0,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,881.5,10.75,106.0,,1.0,0.9837240851834761,1.0126291618828933,0,0,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,1152.0,38.25,110.5,,0.7651909722222222,0.7464668094218415,0.7791519434628975,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,10000,20000,200.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,19647.5,70.0,246.0,,0.9714467489502481,0.9669840623761138,0.9734188817598534,0,2,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,10000,20000,200.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,12494.0,186.0,326.0,,1.5276532735713142,1.513115515768929,1.5396678223010563,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,10000,20000,200.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,19086.5,54.25,164.5,,1.0,0.9974353606197006,1.002569885141868,0,2,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,10000,20000,200.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,22929.0,1529.5,256.0,,0.8324174626019452,0.7809925822712184,0.8352933461572091,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,25000,20000,80.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,36820.0,58.25,231.0,,1.1755024443237372,1.172861061098295,1.1817654382808256,0,2,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,25000,20000,80.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,24587.0,287.75,907.0,,1.7603611664700858,1.7559740816972735,1.7826294103202072,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,25000,20000,80.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,43282.0,217.5,285.0,,1.0,0.9946834017999298,1.0055579291616163,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,25000,20000,80.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,51613.5,2462.0,365.5,,0.8385790539296889,0.7919654617298405,0.8442994015064117,0,3,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,50000,20000,40.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,65079.0,122.5,296.0,,1.3302294134820756,1.3271310921270973,1.3326732016691167,0,3,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,50000,20000,40.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,42556.0,518.5,1488.5,,2.03426073879124,2.018317910586919,2.050614332047063,0,1,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,50000,20000,40.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,86570.0,212.5,265.5,,1.0,0.9977460336548335,1.0023736467318938,0,2,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,50000,20000,40.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,105832.0,5482.5,476.5,,0.8179945574117469,0.8030023082886505,0.8472561870292478,0,3,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100000,20000,20.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,121652.0,438.25,807.0,,1.4327507973563935,1.4237767849207286,1.4478549324508878,0,3,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100000,20000,20.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,77422.0,1315.25,2809.5,,2.2512593319728245,2.2284626917310577,2.2875066491431695,0,2,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100000,20000,20.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,174297.0,2273.5,4007.0,,1.0,0.9888730312016614,1.0116124919522431,0,4,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,100000,20000,20.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,208728.0,8558.5,3918.5,,0.8350436932275497,0.8189263094589261,0.8641654313096501,0,4,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,250000,20000,8.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,294597.0,518.5,4008.0,,3.1738544520141074,3.1286136232782513,3.281927338354599,0,6,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,250000,20000,8.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,176251.0,1552.75,3602.0,,5.304979829901674,5.227329206642799,5.468813109313463,0,3,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,250000,20000,8.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,935008.0,26608.5,26931.5,,1.0,0.9722290795612178,1.0313801501980022,0,15,0
+VALID,fusion_tick_only,fusion,dense_id,periodic,250000,20000,8.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,1136537.5,414195.5,27397.0,,0.8226811697810235,0.8078880397480742,1.5188067844550477,0,15,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100,20000,20000.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,147090.5,8841.5,1137.5,,0.49244172805177766,0.46220205970047484,0.5018599769438565,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100,20000,20000.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,67278.5,1557.75,1232.0,,1.076621803399303,1.0629245039716702,1.1051186432985636,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100,20000,20000.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,72433.5,1242.25,836.5,,1.0,0.9831577340504191,1.0171790737755044,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100,20000,20000.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,77623.0,1675.5,777.0,,0.9331448153253546,0.9128008676947916,0.9471626054110224,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,175705.0,3952.5,2640.5,,0.5730457300589056,0.5570756113859108,0.5863373826515934,0,3,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,90042.0,1169.75,1512.5,,1.1182226072277381,1.1007702931021246,1.1511008522727273,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,100687.0,2058.75,861.0,,1.0,0.9787699114963981,1.0283738181653943,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,1000,20000,2000.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,116802.5,1736.5,1608.0,,0.862027781939599,0.84601441683494,0.8875350811143815,0,2,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,10000,20000,200.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,357581.5,6895.5,6402.0,,0.6211409147285304,0.6148689612406535,0.6302023759640322,0,4,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,10000,20000,200.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,201424.5,1615.75,6457.0,,1.1026886004433423,1.096811936772401,1.1132574585219748,0,4,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,10000,20000,200.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,222108.5,1862.75,5772.0,,1.0,0.9924951117051387,1.0070378113397975,0,4,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,10000,20000,200.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,290569.0,4754.0,8110.5,,0.7643915902935275,0.7573764545603504,0.7748909776370475,0,4,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,25000,20000,80.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,509086.5,3830.0,5996.5,,0.5736785398944974,0.5688295288533038,0.583217152037242,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,25000,20000,80.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,261188.0,5422.0,5725.0,,1.1181677565584942,1.1026275124322065,1.143867635572844,0,3,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,25000,20000,80.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,292052.0,5124.25,5461.0,,1.0,0.9846445669415863,1.0160215968848194,0,4,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,25000,20000,80.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,408860.0,3186.0,7073.0,,0.7143080761140733,0.7090030817394707,0.726447729207505,0,5,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,50000,20000,40.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,609362.5,2742.25,5961.0,,0.6249908716076227,0.6211985050664733,0.6269902382280401,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,50000,20000,40.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,296540.5,6063.75,5119.5,,1.2842967486734527,1.2716653762141796,1.3080303912276001,0,5,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,50000,20000,40.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,380846.0,2328.75,5576.0,,1.0,0.9946343141322215,1.0056183287731668,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,50000,20000,40.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,533492.0,3358.75,6877.5,,0.7138738725229244,0.709702402505575,0.717611164385202,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100000,20000,20.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,726986.0,6900.25,7078.0,,0.752205682090164,0.7108121752000727,0.7635064499178801,0,9,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100000,20000,20.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,340669.5,5531.25,6748.0,,1.6052009352172707,1.519374629165121,1.6357120954006181,0,5,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100000,20000,20.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,546843.0,31610.5,19131.5,,1.0,0.9476207047012538,1.0564830073781846,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,100000,20000,20.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,696092.0,19477.0,10975.5,,0.7855901231446418,0.7435629406540901,0.8045707886162586,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,250000,20000,8.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,1062156.0,15958.0,17549.5,,2.1607664034284984,2.1078973550164823,2.1919635563052275,0,15,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,250000,20000,8.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,535886.5,10582.5,12288.0,,4.282755770111768,4.172508124721182,4.317836534609745,0,7,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,250000,20000,8.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,2295071.0,19382.25,122353.0,,1.0,0.985419187467403,1.0138806784645924,0,29,0
+VALID,hybrid_cycle,ingest+fusion,dense_id,periodic,250000,20000,8.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,2644828.0,505276.25,123209.5,,0.867758130207333,0.8558182421603157,1.1541424401063614,0,28,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100,20000,20000.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,147196.0,8519.75,1046.5,,0.4932437022745183,0.46408281036311816,0.499451107390839,0,3,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100,20000,20000.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,67603.5,1723.75,1162.5,,1.0739606677169082,1.054739219318509,1.0990223379139172,0,1,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100,20000,20000.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,72603.5,1279.5,816.0,,1.0,0.981857857502513,1.01703207102736,0,1,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100,20000,20000.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,77557.5,941.5,776.0,,0.9361248106243755,0.9164265893544735,0.9425307222270185,0,1,0
+VALID,ingest_only,ingest_total,dense_id,periodic,1000,20000,2000.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,174427.5,4062.5,2455.0,,0.5728769832738531,0.5571715167388203,0.5877034224586469,0,3,0
+VALID,ingest_only,ingest_total,dense_id,periodic,1000,20000,2000.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,89205.0,1495.5,1779.0,,1.1201782411299814,1.097326197295235,1.148750020884035,0,1,0
+VALID,ingest_only,ingest_total,dense_id,periodic,1000,20000,2000.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,99925.5,2041.25,882.5,,1.0,0.9771076900068868,1.0297762779068098,0,2,0
+VALID,ingest_only,ingest_total,dense_id,periodic,1000,20000,2000.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,115490.0,1630.75,1452.0,,0.8652307559096025,0.8495171179831129,0.8921328211834879,0,1,0
+VALID,ingest_only,ingest_total,dense_id,periodic,10000,20000,200.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,332759.5,6206.25,6497.5,,0.5993532866830248,0.5921537276272661,0.6070584834153194,0,6,0
+VALID,ingest_only,ingest_total,dense_id,periodic,10000,20000,200.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,185163.0,659.5,6903.0,,1.0771077375069533,1.0709979313175977,1.0863361615038025,0,3,0
+VALID,ingest_only,ingest_total,dense_id,periodic,10000,20000,200.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,199440.5,1588.5,6000.5,,1.0,0.9921999384520495,1.007662479913103,0,3,0
+VALID,ingest_only,ingest_total,dense_id,periodic,10000,20000,200.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,262335.5,4692.5,8076.0,,0.7602497565140821,0.7497255824793811,0.7687303623480481,0,4,0
+VALID,ingest_only,ingest_total,dense_id,periodic,25000,20000,80.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,469325.0,3940.25,6372.5,,0.5252010866670218,0.5199466227439469,0.5355817646972234,0,7,0
+VALID,ingest_only,ingest_total,dense_id,periodic,25000,20000,80.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,235494.0,4791.75,5790.5,,1.0466933340127562,1.0301824939007176,1.0703409948193163,0,3,0
+VALID,ingest_only,ingest_total,dense_id,periodic,25000,20000,80.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,246490.0,4924.5,4964.5,,1.0,0.9828324318502741,1.0181742317996512,0,3,0
+VALID,ingest_only,ingest_total,dense_id,periodic,25000,20000,80.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,354656.5,2707.75,6898.0,,0.6950105242678479,0.6877581878151526,0.7079254681536891,0,5,0
+VALID,ingest_only,ingest_total,dense_id,periodic,50000,20000,40.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,541627.5,3512.25,6171.5,,0.5374819410018878,0.5353008567535312,0.5430117777399897,0,9,0
+VALID,ingest_only,ingest_total,dense_id,periodic,50000,20000,40.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,253433.0,7123.75,4558.5,,1.1486862405448384,1.1376960301452537,1.1810647528686697,0,4,0
+VALID,ingest_only,ingest_total,dense_id,periodic,50000,20000,40.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,291115.0,2487.25,5494.5,,1.0,0.9897450629098661,1.0099627865049685,0,5,0
+VALID,ingest_only,ingest_total,dense_id,periodic,50000,20000,40.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,428046.0,3361.0,7985.5,,0.680102138555202,0.6774558428893611,0.6874606344528438,0,5,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100000,20000,20.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,602784.0,6068.25,6843.0,,0.609423110102458,0.5947237207450089,0.6407209352737038,0,8,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100000,20000,20.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,262059.5,3153.0,6772.5,,1.401782801234071,1.367435551250038,1.4760534924797155,0,4,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100000,20000,20.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,367350.5,18360.25,53922.5,,1.0,0.9542949191469231,1.047912665385606,0,5,0
+VALID,ingest_only,ingest_total,dense_id,periodic,100000,20000,20.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,502538.5,11852.75,32277.0,,0.7309897649632814,0.7067877434379485,0.7673320571024822,0,6,0
+VALID,ingest_only,ingest_total,dense_id,periodic,250000,20000,8.0,0,0,0,ECS_EnTT,ECS (EnTT Tag),10,0,1000,737831.5,10076.5,10550.5,,0.7177248463910798,0.7096172812615419,0.7406915449913364,0,12,0
+VALID,ingest_only,ingest_total,dense_id,periodic,250000,20000,8.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,10,0,1000,352171.5,4226.0,9237.5,,1.5036991920129823,1.4845665781063069,1.5529978302097964,0,5,0
+VALID,ingest_only,ingest_total,dense_id,periodic,250000,20000,8.0,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),10,0,1000,529560.0,19183.75,141149.0,,1.0,0.9691534850392626,1.0329044195940542,0,7,0
+VALID,ingest_only,ingest_total,dense_id,periodic,250000,20000,8.0,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),10,0,1000,670704.0,35687.25,101138.0,,0.7895584341229515,0.7707596188583536,0.8307965903826736,0,9,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,100,20000,20000.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,43974.0,155.0,371.0,,,,,0,1,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,1000,20000,2000.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,50692.0,155.25,331.0,,,,,0,1,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,10000,20000,200.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,89430.5,1070.0,4458.0,,,,,0,2,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,25000,20000,80.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,125870.0,400.75,2660.5,,,,,0,2,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,50000,20000,40.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,137572.5,528.5,1498.0,,,,,0,2,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,100000,20000,20.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,141219.0,967.5,1734.0,,,,,0,2,0
+VALID,lookup_only,decode_lookup,dense_id,periodic,250000,20000,8.0,0,0,0,Lookup_Only,Shared Decode + SignalTable Lookup,10,0,1000,164974.5,566.75,2479.5,,,,,0,4,0

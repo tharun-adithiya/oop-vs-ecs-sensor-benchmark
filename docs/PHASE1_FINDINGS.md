@@ -1,0 +1,146 @@
+# Phase 1 Findings: Hardened vs. Original Micro-Benchmark
+
+All measurements below are backed by CSVs in `results_hardened/` (`env_valid=VALID`, `governor=performance`, `boost=1`, `SMT=1`, `THP=always [madvise] never`, `perf_event_paranoid=1`, pinned to logical CPU 3 via `taskset -c 3` with SMT sibling CPU 9 verified at `0.00%` busy via `mpstat -P 3,9`). Zero `--quick` results appear in this document.
+
+---
+
+## 1. Verdict on Original Conclusions
+
+| Original Claim | Status | Hardened Finding & Supporting CSV |
+|---|---|---|
+| **Manual hot/cold SoA (`Manual_SoA_HotCold`) is fastest throughout** | **Survived (strengthened)** | Wins **50/50** `(N, F)` cells in `regime_summary.csv` (`1.06×–5.94×` faster than `OOP_Encapsulated` on `hybrid_cycle`), wins all `headroom_summary.csv` cells, and achieves `5.058` IPC / `0.500` L1d misses/visit in `pmu_roi.csv`. |
+| **Fusion sweeps converge below `~1e3` channels** | **Survived** | At `N <= 1,000`, `fusion_tick_only` is `< 1.5 µs` (`< 0.015%` of 10 ms budget) across all four layouts (`regime_summary.csv`, `tail_summary.csv`). |
+| **Random-ID ingestion is `~2×` slower in EnTT even at `N=10`** | **Survived (proven architectural, not codegen)** | `pmu_roi.csv` (`N=250k, F=5000`) shows `ECS_EnTT` (`180.14 µs`, `1.80%` budget) is `2.08×` slower than `Manual_SoA_HotCold` (`86.66 µs`, `0.87%`) due to `1.22×` instructions/frame (`77.18` vs `63.18`) and `0.58×` IPC (`0.453` vs `0.784`); product `1.22 × 1.73 = 2.11×` matches `2.12×` cycles ratio. |
+| **EnTT beats OOP in `hybrid_cycle` only around `N = 100k–250k`** | **Changed (artifact of `F=20,000`)** | `bridge_summary.csv` confirms that at `F=20,000`, `ECS_EnTT` only flips `OOP_Encapsulated` at `N=250k` (`1,062.16 µs` vs `2,295.07 µs`). However, at realistic single-bus `F=50–250` (`regime_summary.csv`), crossover drops 20–50× earlier to **`N = 5,000`** (`1.26×` at `F=50`, `1.14×` at `F=250`), and at `F=1,000` to **`N = 50,000`** (`1.17×`). |
+| **ECS degrades much faster than OOP under component churn** | **Changed (needs toggle vs consume split)** | In realistic low-churn (`D<=5%, C<=5%`, `churn_low_summary.csv`), tag-churn `ECS_EnTT` toggle (`50.71 µs` at `N=250k, D=5%, C=5%`) is `13.5×` slower than `Manual_SoA_HotCold` (`3.75 µs`), **but** `ECS_EnTT_OwningGroup` consume (`6.24 µs`) and `Manual_SoA_IndexList` (`11.12 µs`) beat full-scan `Manual_SoA_HotCold` (`289.79 µs`) by `26×–46×`. |
+| **"Layouts converge while cache-resident" in `branch_heavy`** | **Changed (partially retired)** | Layouts do **not** converge at L3-resident `N=10k–100k`: `Manual_SoA_HotCold` leads `OOP_Encapsulated` by `1.18×–1.19×` (`71.5 vs 84.9 µs` at `10k`; `602.4 vs 719.5 µs` at `100k`, `branch_summary.csv`), expanding to `1.56×–1.78×` at `N=250k` (`1,406–1,407 µs` vs `2,195–2,508 µs`) and `4.64×` at `N=2M` (`10.80 ms` vs `38.90 ms` in `pmu_roi.csv`, `3.60×` in `pmu_roi.csv` warm fusion `OOP_Encap / Manual_SoA = 4.64×`). |
+| **3.8× `OOP_Encapsulated` fusion `p99/p50` tail-latency ratio** | **Retired (not reproduced)** | With `>= 10,000` unbatched samples (`tail_summary.csv`), `OOP_Encapsulated` fusion `p99/p50` is `1.30×` at `N=10k` and `1.40×` at `N=250k` (`Manual_SoA_HotCold`: `1.47×` at `10k`, `1.15×` at `250k`; `ECS_EnTT`: `1.32×` at `10k`, `1.09×` at `250k`). |
+
+---
+
+## 2. Bridging Old (`F=20,000`) vs. New (`N × F` Regime)
+
+Running the hardened harness (`SignalTable` + periodic traffic + universal priming) at `F = 20,000` (`results_hardened/bridge_summary.csv`, `10` launches) separates the **harness changes** from the **frames-per-tick axis** (`hybrid_cycle`, `p50` µs, `%` of 10 ms tick budget):
+
+| `N` | `F` | Traffic / Harness | `OOP_Polymorphic` | `OOP_Encapsulated` | `Manual_SoA_HotCold` | `ECS_EnTT` | `ECS` vs `OOP_Encap` |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| `10,000` | `20,000` | Old Baseline (uniform `% N`) | `93.06` (`0.93%`) | `72.77` (`0.73%`) | `51.07` (`0.51%`) | `132.71` (`1.33%`) | `0.55×` |
+| `10,000` | `20,000` | Hardened Bridge (`SignalTable`) | `290.57` (`2.91%`) | `222.11` (`2.22%`) | `201.42` (`2.01%`) | `357.58` (`3.58%`) | `0.62×` |
+| `100,000` | `20,000` | Old Baseline | `355.90` (`3.56%`) | `282.40` (`2.82%`) | `194.64` (`1.95%`) | `416.50` (`4.17%`) | `0.68×` |
+| `100,000` | `20,000` | Hardened Bridge | `696.09` (`6.96%`) | `546.84` (`5.47%`) | `340.67` (`3.41%`) | `726.99` (`7.27%`) | `0.75×` |
+| `250,000` | `20,000` | Old Baseline | `1,004.90` (`10.05%`) | `945.83` (`9.46%`) | `269.01` (`2.69%`) | `592.47` (`5.92%`) | `1.60×` |
+| `250,000` | `20,000` | Hardened Bridge | `2,644.83` (`26.45%`) | `2,295.07` (`22.95%`) | `535.89` (`5.36%`) | `1,062.16` (`10.62%`) | **`2.16×`** |
+| `5,000` | `50` | Hardened Regime (`regime_summary.csv`) | `10.17` (`0.10%`) | `9.63` (`0.10%`) | `4.46` (`0.04%`) | `7.64` (`0.08%`) | **`1.26×`** |
+| `50,000` | `1,000` | Hardened Regime (`regime_summary.csv`) | `127.13` (`1.27%`) | `101.71` (`1.02%`) | `47.05` (`0.47%`) | `87.23` (`0.87%`) | **`1.17×`** |
+
+**Takeaway:** With `F=20,000` held constant, adding `SignalTable` + periodic traffic increases ingest work identically across layouts (`bridge_summary.csv`), so `ECS_EnTT` still does not beat `OOP_Encapsulated` until `N=250,000` (`2.16×`). Reducing `F` from `20,000` to realistic single-bus/gateway rates (`50–1,000`) is what shifts the `ECS_EnTT` crossover down to `N = 5,000–50,000`.
+
+### Lookup-Subtraction Estimates (`ingest_only`, `regime_summary.csv`, `F = 1,000`)
+Subtracting `Lookup_Only` from `ingest_total` provides an **estimate** of layout-attributable ingest cost (overlapping out-of-order execution on Zen 3 means decode/hash latency partially hides behind memory stalls):
+- At `N=10,000, F=1,000`: `Lookup_Only = 4.16 µs`; estimated layout delta: `Manual_SoA_HotCold +4.90 µs` (`9.06 µs` total), `OOP_Encapsulated +5.57 µs` (`9.73 µs`), `OOP_Polymorphic +9.01 µs` (`13.17 µs`), `ECS_EnTT +12.33 µs` (`16.49 µs`).
+- At `N=250,000, F=1,000`: `Lookup_Only = 7.05 µs`; estimated layout delta: `Manual_SoA_HotCold +9.80 µs` (`16.85 µs`), `OOP_Encapsulated +11.77 µs` (`18.82 µs`), `OOP_Polymorphic +20.97 µs` (`28.02 µs`), `ECS_EnTT +29.09 µs` (`36.14 µs`).
+
+---
+
+## 3. Capacity Headroom (`p99 <= 10%` of 10 ms Tick Budget = `1,000 µs`)
+
+Measured over `10` launches × `10,000` unbatched samples (`results_hardened/headroom_summary.csv`, `hybrid_cycle`):
+
+| `F` | Pipeline | Largest Valid `N` | `p50` (µs / % budget) | `p99` (µs / % budget) | Next `N` Failing `<= 1,000 µs` |
+|---:|---|---:|---:|---:|---|
+| `100` | `OOP_Polymorphic` | `100,000` | `206.7` (`2.07%`) | `240.9` (`2.41%`) | `250k`: `p99 = 1,648.4 µs` (`16.48%`) |
+| `100` | `OOP_Encapsulated` | `100,000` | `183.2` (`1.83%`) | `221.3` (`2.21%`) | `250k`: `p99 = 1,452.0 µs` (`14.52%`) |
+| `100` | `Manual_SoA_HotCold` | **`250,000+`** | `178.5` (`1.79%`) | `196.8` (`1.97%`) | *(within budget at 250k)* |
+| `100` | `ECS_EnTT` | **`250,000+`** | `297.9` (`2.98%`) | `329.5` (`3.30%`) | *(within budget at 250k)* |
+| `1,000` | `OOP_Polymorphic` | `100,000` | `257.9` (`2.58%`) | `313.0` (`3.13%`) | `250k`: `p99 = 1,889.5 µs` (`18.90%`) |
+| `1,000` | `OOP_Encapsulated` | `100,000` | `208.6` (`2.09%`) | `267.0` (`2.67%`) | `250k`: `p99 = 1,608.1 µs` (`16.08%`) |
+| `1,000` | `Manual_SoA_HotCold` | **`250,000+`** | `195.3` (`1.95%`) | `217.5` (`2.18%`) | *(within budget at 250k)* |
+| `1,000` | `ECS_EnTT` | **`250,000+`** | `339.1` (`3.39%`) | `386.6` (`3.87%`) | *(within budget at 250k)* |
+| `5,000` | `OOP_Polymorphic` | `100,000` | `339.4` (`3.39%`) | `428.2` (`4.28%`) | `250k`: `p99 = 2,368.8 µs` (`23.69%`) |
+| `5,000` | `OOP_Encapsulated` | `100,000` | `287.5` (`2.87%`) | `407.1` (`4.07%`) | `250k`: `p99 = 2,344.5 µs` (`23.44%`) |
+| `5,000` | `Manual_SoA_HotCold` | **`250,000+`** | `270.4` (`2.70%`) | `322.0` (`3.22%`) | *(within budget at 250k)* |
+| `5,000` | `ECS_EnTT` | **`250,000+`** | `499.2` (`4.99%`) | `722.0` (`7.22%`) | *(within budget at 250k)* |
+
+---
+
+## 4. `OOP_Polymorphic` `N=250k` Fusion Bimodality & Per-Launch Medians
+
+In `results_hardened/tail_all_launches.csv` (`N=250k, F=1,000, fusion_tick_only`), per-launch medians (µs) are:
+- **`Manual_SoA_HotCold`**: `167.2, 170.6, 168.4, 179.2, 177.0, 170.9, 170.7, 179.7, 169.7, 182.0` (unimodal, `167–182 µs`)
+- **`ECS_EnTT`**: `284.8, 287.6, 285.3, 286.1, 289.8, 287.8, 288.2, 289.0, 287.8, 298.7` (unimodal, `285–299 µs`)
+- **`OOP_Encapsulated`**: `893.9, 909.2, 920.7, 921.9, 889.8, 974.8, 946.7, 1013.4, 956.3, 944.5` (unimodal, `890–1013 µs`)
+- **`OOP_Polymorphic`**: **`566.5, 581.9, 584.2, 593.7, 995.2, 1062.0, 1099.0, 1166.4, 1202.7, 1206.9`** (**bimodal**: 4 fast launches at `567–594 µs`, 6 slow launches at `995–1,207 µs`)
+
+**Root cause (verified via `perf stat`):** In isolated `--single` runs (including the compiler-sensitivity run at `593.1 µs`), `std::make_unique<ConcreteCanSensorNode>` allocates 250,000 nodes consecutively into a fresh glibc arena (`L2_miss ~108M`, `DRAM ~5M`, `dTLB ~21.8M`). In multi-cell runs (`tail` / `regime`), prior `SignalTable`/`ColdMetadata` allocations and frees fragment `ptmalloc` bins across randomized `--order-seed` execution orders (`poly_pos` varies `0..3`), scattering the 250,000 heap nodes across non-contiguous pages: `dTLB-load-misses` jumps **4.7×** (`21.8M -> 101.7M`), `L2_demand_dc_misses` jumps **9.3×** (`108M -> 1,000M–1,260M`), and `DRAM` fills jump **20×** (`5M -> 105M–127M`).
+
+---
+
+## 5. ROI PMU Breakdown & ECS Fusion Iteration Ablation (`results_hardened/pmu_roi.csv`)
+
+Measured with in-process `perf_event_open` around **only** the timed loop (`N=250,000, F=5,000`; `N=2M` run as appendix):
+
+| Workload / Mode | `N` | Pipeline | `p50` (µs / % budget) | Insns / op | `IPC` | `L1d` miss/op | `L2` dmnd/op | `DRAM` fills/op | `dTLB` miss/op | Branch miss % |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ingest` (warm) | `250k` | `Manual_SoA_HotCold` | `86.66` (`0.87%`) | `63.18` | `0.784` | `3.859` | `3.269` | `0.006` | `1.571` | `4.518%` |
+| `ingest` (warm) | `250k` | `OOP_Encapsulated` | `95.97` (`0.96%`) | `63.18` | `0.698` | `4.433` | `4.371` | `0.002` | `2.002` | `4.506%` |
+| `ingest` (warm) | `250k` | `OOP_Polymorphic` | `143.70` (`1.44%`) | `63.18` | `0.463` | `4.902` | `4.868` | `0.043` | `2.479` | `4.510%` |
+| `ingest` (warm) | `250k` | `ECS_EnTT` (`*hot_pool_`) | `180.14` (`1.80%`) | `77.18` | `0.453` | `6.390` | `5.517` | `0.002` | `2.197` | `4.521%` |
+| `ingest` (warm) | `250k` | `ECS_EnTT_ViewGet` | `184.84` (`1.85%`) | `77.19` | `0.416` | `6.460` | `5.605` | `0.009` | `2.301` | `4.509%` |
+| `ingest` (warm) | `250k` | `ECS_EnTT_RegistryGet` | `223.87` (`2.24%`) | `124.19` | `0.586` | `6.485` | `5.552` | `0.016` | `2.299` | `2.672%` |
+| `ingest` (cold) | `250k` | `Manual_SoA_HotCold` | `487.87` (`4.88%`) | `63.19` | `0.135` | `3.906` | `3.475` | `3.064` | `1.742` | `4.808%` |
+| `ingest` (cold) | `250k` | `ECS_EnTT` | `1,119.53` (`11.20%`) | `77.19` | `0.072` | `6.457` | `5.806` | `4.796` | `2.463` | `4.816%` |
+| `fusion` (warm) | `250k` | `Manual_SoA_HotCold` | `170.75` (`1.71%`) | **`16.00`** | **`5.058`** | `0.500` | `0.001` | `0.000` | `0.006` | `0.034%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT` (`range-for`) | `287.89` (`2.88%`) | **`23.00`** | `4.319` | `0.501` | `0.002` | `0.000` | `0.007` | `0.034%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT_PoolEach` | `287.81` (`2.88%`) | `23.00` | `4.329` | `0.501` | `0.002` | `0.000` | `0.007` | `0.034%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT_ViewEach` | `287.87` (`2.88%`) | `23.00` | `4.321` | `0.501` | `0.002` | `0.000` | `0.007` | `0.036%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT_RawPages` | **`175.94`** (`1.76%`) | **`16.01`** | **`4.894`** | `0.502` | `0.002` | `0.000` | `0.007` | `0.084%` |
+| `fusion` (warm) | `250k` | `OOP_Encapsulated` | `928.44` (`9.28%`) | `16.00` | `0.866` | `1.501` | `0.746` | `0.063` | `0.066` | `0.035%` |
+| `fusion` (warm) | `250k` | `OOP_Polymorphic` | `603.93` (`6.04%`) | `17.00` | `1.465` | `1.127` | `0.387` | `0.009` | `0.072` | `0.034%` |
+| `fusion` (cold) | `250k` | `Manual_SoA_HotCold` | `711.63` (`7.12%`) | `16.00` | `1.215` | `0.500` | `0.002` | `0.000` | `0.008` | `0.039%` |
+| `fusion` (cold) | `250k` | `ECS_EnTT` | `729.77` (`7.30%`) | `23.00` | `1.661` | `0.501` | `0.002` | `0.000` | `0.008` | `0.035%` |
+| `fusion` (cold) | `250k` | `OOP_Encapsulated` | `2,694.88` (`26.95%`) | `16.00` | `0.309` | `1.501` | `1.501` | `0.103` | `0.066` | `0.036%` |
+| `fusion` (warm, appx) | `2M` | `Manual_SoA_HotCold` | `5,403.36` (`54.03%`) | `16.00` | `1.228` | `0.500` | `0.003` | `0.000` | `0.007` | `0.004%` |
+| `fusion` (warm, appx) | `2M` | `ECS_EnTT` | `5,551.54` (`55.52%`) | `20.62` | `1.549` | `0.501` | `0.002` | `0.000` | `0.008` | `0.003%` |
+| `fusion` (warm, appx) | `2M` | `OOP_Encapsulated` | `25,049.00` (`250.5%`) | `16.00` | `0.272` | `1.501` | `1.507` | `0.181` | `0.055` | `0.005%` |
+
+- **Why `ECS_EnTT` `fusion` is `1.69×` slower than `Manual_SoA_HotCold` at `N=250k`:** Both touch `0.500–0.501` cache lines/visit, but EnTT's `storage_iterator::operator[]` executes 7 extra instructions per element (`dec rdx; mov; shr 0xa; and 0x3ff; shl 5; mov (%rcx,%rdi,8); add`, `23.00` vs `16.00` insns/elem). Iterating `pool.raw()` per 1,024-entity page (`ECS_EnTT_RawPages`) drops instructions to `16.01`/elem and closes latency to **`175.94 µs` (`1.03×`)**.
+
+---
+
+## 6. Branch-Heavy Latency & Miss Rates (`branch_summary.csv` & `pmu_roi.csv`)
+
+`N=2M` is run **only** as an appendix stress case in `pmu_roi.csv`; main sweeps stay at `N <= 250,000`:
+
+| `N` | `Manual_SoA_HotCold` (µs / br-miss%) | `ECS_EnTT` (µs / br-miss%) | `OOP_Encapsulated` (µs / br-miss%) | `OOP_Polymorphic` (µs / br-miss%) |
+|---:|---:|---:|---:|---:|
+| `1,000` | `4.88` (`0.05%`) / `7.51%` | `6.67` (`0.07%`) / `6.23%` | `5.01` (`0.05%`) / `7.52%` | `5.55` (`0.06%`) / `7.47%` |
+| `10,000` | `71.48` (`0.71%`) / `11.18%` | `91.28` (`0.91%`) / `8.92%` | `84.86` (`0.85%`) / `11.21%` | `80.88` (`0.81%`) / `11.16%` |
+| `50,000` | `320.40` (`3.20%`) / `8.81%` | `412.56` (`4.13%`) / `7.17%` | `378.07` (`3.78%`) / `8.84%` | `379.77` (`3.80%`) / `8.83%` |
+| `100,000` | `602.39` (`6.02%`) | `775.51` (`7.76%`) | `719.50` (`7.20%`) | `716.17` (`7.16%`) |
+| `250,000` | `1,405.98` (`14.06%`) / `7.06%` | `1,819.52` (`18.20%`) / `5.72%` | `2,508.43` (`25.08%`) / `7.06%` | `2,277.37` (`22.77%`) / `7.06%` |
+| `2,000,000` *(appx)* | `10,801.68` (`108.0%`) / `6.40%` | `10,169.36` (`101.7%`) / `3.86%` | `38,899.85` (`389.0%`) / `6.40%` | *(not run at 2M)* |
+
+---
+
+## 7. Realistic Churn (`D <= 5%, C <= 5%`, `churn_low_summary.csv`) & Break-Even Model
+
+Headline low-density / low-churn results at `N = 250,000` (`p50` µs, `%` of 10 ms budget):
+
+| Variant | `D=1%, C=1%` Toggle / Consume | `D=1%, C=5%` Toggle / Consume | `D=5%, C=5%` Toggle / Consume | Total (`D=5%, C=5%`) |
+|---|---:|---:|---:|---:|
+| `Manual_SoA_HotCold` (Flag + Full Scan) | `0.37` / `289.99` | `1.77` / `290.14` | `3.75` / `289.79` | `293.54 µs` (`2.94%`) |
+| `Manual_SoA_Bitset` | `0.61` / `6.87` | `2.59` / `12.69` | `4.24` / `25.84` | `30.08 µs` (`0.30%`) |
+| `Manual_SoA_IndexList` | `0.77` / **`1.36`** | `2.84` / **`1.63`** | `8.22` / **`11.12`** | **`19.34 µs`** (`0.19%`) |
+| `ECS_EnTT` (Tag + View) | `2.92` / `11.62` | `12.16` / `13.15` | `50.71` / `75.38` | `126.09 µs` (`1.26%`) |
+| `ECS_EnTT_FlagOnly` | `1.60` / `178.32` | `5.75` / `178.28` | `21.94` / `239.99` | `261.93 µs` (`2.62%`) |
+| `ECS_EnTT_OwningGroup` | `3.67` / **`1.22`** | `18.04` / **`1.26`** | `85.74` / **`6.24`** | `91.98 µs` (`0.92%`) |
+| `OOP_Encapsulated` | `0.40` / `183.11` | `1.84` / `183.35` | `8.58` / `183.54` | `192.12 µs` (`1.92%`) |
+| `OOP_Polymorphic` | `0.74` / `285.48` | `3.01` / `286.59` | `13.81` / `333.14` | `346.95 µs` (`3.47%`) |
+
+*(Extreme `D=10%–50%, C=10%–50%` matrix is archived in `results_hardened/churn_summary.csv` and `fig3b_churn_extreme_appendix.{png,pdf}`.)*
+
+### Break-Even Model (`T` Toggle Pairs per Consume at `N=250,000`)
+Let `t_flip` be the marginal cost per deactivated+activated pair and `C_cons` be the consume scan cost:
+- **`Manual_SoA_IndexList` vs. Full-Scan (`Manual_SoA_HotCold`)**: `IndexList` saves `~278.7 µs` per consume at `D=5%` (`289.8 - 11.1 µs`) at a marginal toggle overhead of `~7.2 ns`/pair (`(8.22 - 3.75 µs) / 625 pairs`). Break-even `T* = 278.7 µs / 0.0072 µs ≈ 38,700` pairs/consume (so `IndexList` wins throughout `D<=10%`, losing only when both `D=50%` and `C=50%` (`62,500` flips): `903.8 µs` vs `636.0 µs`).
+- **`ECS_EnTT_OwningGroup` vs. Tag-View (`ECS_EnTT`)**: At `D=1%`, `OwningGroup` saves `11.89 µs`/consume (`13.15 - 1.26 µs`) and costs `~47 ns`/pair extra (`18.04 - 12.16 µs` at `125` pairs) -> break-even `T* ≈ 253` pairs/consume (`C ≈ 10%`). At `D=5%`, it saves `69.14 µs`/consume and costs `~56 ns`/pair extra (`35.03 µs` at `625` pairs) -> break-even `T* ≈ 1,235` pairs/consume (`C ≈ 10%`).
+- **`Manual_SoA_IndexList` vs. `ECS_EnTT_OwningGroup`**: `IndexList` is `6.4×–10.4×` faster per toggle (`2.84 vs 18.04 µs` at `D=1%, C=5%`; `8.22 vs 85.74 µs` at `D=5%, C=5%`) while keeping consume within `0.4–4.9 µs`, strictly dominating `OwningGroup` across all `(D, C)` regimes.

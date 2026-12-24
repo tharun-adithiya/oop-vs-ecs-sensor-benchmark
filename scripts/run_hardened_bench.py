@@ -113,7 +113,7 @@ def bootstrap_ratio_ci(base_vals, cand_vals, n_boot=1000, seed=42):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", default="build/sensor_bench")
-    ap.add_argument("--mode", default="all", choices=["all", "regime", "tail", "churn", "branch", "cold"])
+    ap.add_argument("--mode", default="all", choices=["all", "regime", "tail", "churn", "churn_low", "branch", "cold", "bridge", "headroom"])
     ap.add_argument("--launches", type=int, default=10)
     ap.add_argument("--core", type=int, default=3)
     ap.add_argument("--sibling", type=int, default=9)

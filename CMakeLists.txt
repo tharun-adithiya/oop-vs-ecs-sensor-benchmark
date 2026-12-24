@@ -54,6 +54,7 @@ add_library(sensor_core STATIC
     src/EcsPipeline.cpp
     src/Verification.cpp
     src/Metrics.cpp
+    src/PmuRoi.cpp
 )
 
 target_include_directories(sensor_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

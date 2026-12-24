@@ -1,0 +1,25 @@
+run_id,env_valid,pipeline,display_name,workload,stage,mapping_mode,traffic_mode,num_sensors,frames_per_tick,implied_channel_hz,active_fraction,density_pct,churn_pct,samples,batched,batch_k,cold_cache,p50_ns,iqr_ns,p99_ns,p999_ns,jitter_ns,steady_allocs,nivcsw,majflt,noisy_flag,checksum
+5,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),fusion_tick_only,fusion,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,91194.00,10299.00,NA,NA,NA,0,13,0,0,0
+5,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,174702.00,18816.00,NA,NA,NA,0,15,0,0,0
+5,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),fusion_tick_only,fusion,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,95782.00,12143.00,NA,NA,NA,0,13,0,0,0
+5,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,157611.00,9749.00,NA,NA,NA,0,18,0,0,0
+5,VALID,ECS_EnTT,ECS (EnTT Tag),fusion_tick_only,fusion,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,30619.00,3506.00,NA,NA,NA,0,16,0,0,0
+5,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,96013.00,4178.00,NA,NA,NA,0,17,0,0,0
+5,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,fusion_tick_only,fusion,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,28865.00,2876.00,NA,NA,NA,0,15,0,0,0
+5,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,300,0,1,1,75665.00,3597.00,NA,NA,NA,0,19,0,0,0
+5,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,fusion_tick_only,fusion,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,133414.00,22634.00,NA,NA,NA,0,16,0,0,0
+5,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,332102.00,7494.00,NA,NA,NA,0,16,0,0,0
+5,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),fusion_tick_only,fusion,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,506666.00,49975.00,NA,NA,NA,0,20,0,0,0
+5,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,878303.00,65254.00,NA,NA,NA,0,19,0,0,0
+5,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),fusion_tick_only,fusion,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,427193.00,48644.00,NA,NA,NA,0,15,0,0,0
+5,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,659426.00,46409.00,NA,NA,NA,0,17,0,0,0
+5,VALID,ECS_EnTT,ECS (EnTT Tag),fusion_tick_only,fusion,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,142431.00,15850.00,NA,NA,NA,0,17,0,0,0
+5,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,300,0,1,1,425821.00,9218.00,NA,NA,NA,0,20,0,0,0
+5,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),fusion_tick_only,fusion,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,2801737.00,178791.00,NA,NA,NA,0,20,0,0,0
+5,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,4505121.00,173571.00,NA,NA,NA,0,31,0,0,0
+5,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,fusion_tick_only,fusion,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,763194.00,86214.00,NA,NA,NA,0,18,0,0,0
+5,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,1434123.00,23565.00,NA,NA,NA,0,24,0,0,0
+5,VALID,ECS_EnTT,ECS (EnTT Tag),fusion_tick_only,fusion,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,794825.00,79662.00,NA,NA,NA,0,25,0,0,0
+5,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,1838482.00,24968.00,NA,NA,NA,0,17,0,0,0
+5,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),fusion_tick_only,fusion,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,2414930.00,143844.00,NA,NA,NA,0,24,0,0,0
+5,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,300,0,1,1,2935652.00,158572.00,NA,NA,NA,0,20,0,0,0

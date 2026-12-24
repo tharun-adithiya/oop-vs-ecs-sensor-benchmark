@@ -1,6 +1,7 @@
 #include "SensorCommon.hpp"
 #include "bench/IFrameSource.hpp"
 #include "bench/Metrics.hpp"
+#include "bench/PmuRoi.hpp"
 #include "bench/SignalTable.hpp"
 #include "bench/SyntheticSource.hpp"
 #include "bench/Verification.hpp"
@@ -697,6 +698,224 @@ int run_churn_matrix(
     return 0;
 }
 
+template <typename PreFn, typename WorkFn>
+bench::PmuRoiCounts measure_pmu_roi(
+    PreFn&& pre_fn,
+    WorkFn&& work_fn,
+    uint32_t warmup_iters,
+    uint32_t samples,
+    bool has_pre_work,
+    bench::ColdCacheFlusher* flusher,
+    double& out_p50_ns
+) {
+    bench::PmuRoiCounts counts{};
+    bench::PmuRoiSession pass_a(0);
+    bench::PmuRoiSession pass_b(1);
+    if (!pass_a.valid() || !pass_b.valid()) {
+        return counts;
+    }
+    counts.supported = true;
+
+    for (uint32_t w = 0; w < warmup_iters; ++w) {
+        pre_fn(w);
+        work_fn(w);
+        bench::clobber_memory();
+    }
+
+    std::vector<double> samples_ns;
+    samples_ns.reserve(samples);
+
+    // Pass A: cycles, instructions, L1d-load-misses, L2-demand-DC-misses (zero multiplexing)
+    pass_a.reset();
+    uint32_t iter = warmup_iters;
+    if (!has_pre_work && !flusher) {
+        pass_a.enable();
+        for (uint32_t s = 0; s < samples; ++s) {
+            const auto t0 = std::chrono::steady_clock::now();
+            work_fn(iter++);
+            bench::clobber_memory();
+            const auto t1 = std::chrono::steady_clock::now();
+            samples_ns.push_back(static_cast<double>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count()
+            ));
+        }
+        pass_a.disable();
+    } else {
+        for (uint32_t s = 0; s < samples; ++s) {
+            pre_fn(iter);
+            if (flusher) bench::do_not_optimize(flusher->flush());
+            pass_a.enable();
+            const auto t0 = std::chrono::steady_clock::now();
+            work_fn(iter++);
+            bench::clobber_memory();
+            const auto t1 = std::chrono::steady_clock::now();
+            pass_a.disable();
+            samples_ns.push_back(static_cast<double>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count()
+            ));
+        }
+    }
+    const auto va = pass_a.read_values();
+    counts.cycles              = va[0];
+    counts.instructions        = va[1];
+    counts.l1d_load_misses     = va[2];
+    counts.l2_demand_dc_misses = va[3];
+
+    // Pass B: L3-miss local DRAM fills, dTLB-load-misses, branches, branch-misses
+    pass_b.reset();
+    if (!has_pre_work && !flusher) {
+        pass_b.enable();
+        for (uint32_t s = 0; s < samples; ++s) {
+            work_fn(iter++);
+            bench::clobber_memory();
+        }
+        pass_b.disable();
+    } else {
+        for (uint32_t s = 0; s < samples; ++s) {
+            pre_fn(iter);
+            if (flusher) bench::do_not_optimize(flusher->flush());
+            pass_b.enable();
+            work_fn(iter++);
+            bench::clobber_memory();
+            pass_b.disable();
+        }
+    }
+    const auto vb = pass_b.read_values();
+    counts.l3_miss_dram_fills = vb[0];
+    counts.dtlb_load_misses   = vb[1];
+    counts.branches           = vb[2];
+    counts.branch_misses      = vb[3];
+
+    std::sort(samples_ns.begin(), samples_ns.end());
+    out_p50_ns = samples_ns.empty() ? 0.0 : samples_ns[samples_ns.size() / 2];
+    return counts;
+}
+
+int run_pmu_roi_suite(const CliConfig& cfg, std::ostream& out) {
+    const bench::EnvCheckResult env_check = bench::check_benchmark_env();
+    const char* env_str = env_check.ok ? "VALID" : "INVALID";
+    out << "env_valid,pipeline,workload,cache_mode,num_sensors,frames_per_tick,samples,"
+        << "p50_ns,cycles,instructions,ipc,insn_per_op,l1d_load_misses,l2_demand_dc_misses,"
+        << "l3_miss_dram_fills,dtlb_load_misses,branches,branch_misses,branch_miss_pct\n";
+
+    bench::ColdCacheFlusher flusher(64ULL * 1024ULL * 1024ULL);
+    constexpr uint64_t kTimeoutNs = 1'000'000ULL;
+
+    auto run_case = [&](const std::string& pname, const std::string& wl, uint32_t n, uint32_t f, uint32_t samp, bool cold) {
+        const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+        const auto rb  = build_rotating_batches(tbl, f, 16u, 42ULL);
+        const uint32_t ring = static_cast<uint32_t>(rb.ticks.size());
+        auto pipe = bench::make_pipeline_by_name(pname);
+        pipe->init_with_table(tbl);
+        pipe->process_batch(rb.prime);
+
+        double p50_ns = 0.0;
+        bench::PmuRoiCounts pm{};
+        bench::ColdCacheFlusher* fl = cold ? &flusher : nullptr;
+
+        if (wl == "ingest") {
+            pm = measure_pmu_roi(
+                [](uint32_t) {},
+                [&](uint32_t it) { pipe->process_batch(rb.ticks[it % ring]); },
+                20u, samp, false, fl, p50_ns
+            );
+            g_sink_f = pipe->get_filtered_value(n - 1);
+        } else if (wl == "fusion") {
+            uint64_t sim_now = rb.prime.back().timestamp_ns;
+            pm = measure_pmu_roi(
+                [&](uint32_t it) {
+                    const auto& b = rb.pre_ticks[it % ring];
+                    pipe->process_batch(b);
+                    sim_now = b.empty() ? (sim_now + 10'000'000ULL) : (b.back().timestamp_ns + 500'000ULL);
+                },
+                [&](uint32_t) { pipe->run_fusion_tick(sim_now, kTimeoutNs); },
+                30u, samp, true, fl, p50_ns
+            );
+            g_sink_f = pipe->get_fused_value(n - 1);
+        } else if (wl == "branch") {
+            uint64_t sim_now = rb.prime.back().timestamp_ns;
+            pm = measure_pmu_roi(
+                [&](uint32_t it) {
+                    const auto& b = rb.pre_ticks[it % ring];
+                    pipe->process_batch(b);
+                    sim_now = b.empty() ? (sim_now + 10'000'000ULL) : (b.back().timestamp_ns + 500'000ULL);
+                },
+                [&](uint32_t) { pipe->run_branch_heavy_tick(sim_now); },
+                30u, samp, true, fl, p50_ns
+            );
+            g_sink_f = pipe->get_fused_value(n - 1);
+        }
+
+        if (!pm.supported) {
+            std::cerr << "[FAIL] perf_event_open failed (check perf_event_paranoid<=1)\n";
+            return false;
+        }
+        const double ops = (wl == "ingest")
+            ? static_cast<double>(samp) * static_cast<double>(f)
+            : static_cast<double>(samp) * static_cast<double>(n);
+        const double insn_per_op = ops > 0.0 ? static_cast<double>(pm.instructions) / ops : 0.0;
+
+        out << env_str << "," << pname << "," << wl << "," << (cold ? "cold" : "warm") << ","
+            << n << "," << f << "," << samp << ","
+            << std::fixed << std::setprecision(2) << p50_ns << ","
+            << pm.cycles << "," << pm.instructions << ","
+            << std::setprecision(3) << pm.ipc() << ","
+            << std::setprecision(2) << insn_per_op << ","
+            << pm.l1d_load_misses << "," << pm.l2_demand_dc_misses << ","
+            << pm.l3_miss_dram_fills << "," << pm.dtlb_load_misses << ","
+            << pm.branches << "," << pm.branch_misses << ","
+            << std::setprecision(3) << pm.branch_miss_pct() << "\n";
+        return true;
+    };
+
+    const std::vector<std::string> pipes = {"OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"};
+
+    // 1. Ingest warm (N=1k, 25k, 250k @ F=5000) + EnTT ingest ablation (@ N=250k) + cold (@ N=250k)
+    for (uint32_t n : {1000u, 25000u, 250000u}) {
+        for (const auto& p : pipes) {
+            if (!run_case(p, "ingest", n, 5000u, 2000u, false)) return 1;
+        }
+    }
+    for (const auto& p : {"ECS_EnTT_ViewGet", "ECS_EnTT_RegistryGet"}) {
+        if (!run_case(p, "ingest", 250000u, 5000u, 2000u, false)) return 1;
+    }
+    for (const auto& p : pipes) {
+        if (!run_case(p, "ingest", 250000u, 5000u, 200u, true)) return 1;
+    }
+
+    // 2. Fusion warm (N=250k) + ECS fusion iteration ablation (PoolEach, ViewEach, RawPages) + cold (N=250k) + N=2M appendix
+    for (const auto& p : pipes) {
+        if (!run_case(p, "fusion", 250000u, 5000u, 1000u, false)) return 1;
+    }
+    for (const auto& p : {"ECS_EnTT_PoolEach", "ECS_EnTT_ViewEach", "ECS_EnTT_RawPages"}) {
+        if (!run_case(p, "fusion", 250000u, 5000u, 1000u, false)) return 1;
+    }
+    for (const auto& p : pipes) {
+        if (!run_case(p, "fusion", 250000u, 5000u, 200u, true)) return 1;
+    }
+    if (cfg.appendix_2m) {
+        for (const auto& p : {"OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT", "ECS_EnTT_RawPages"}) {
+            if (!run_case(p, "fusion", 2'000'000u, 5000u, 100u, false)) return 1;
+        }
+    }
+
+    // 3. Branch-heavy warm across N + cold @ N=250k + N=2M appendix
+    for (uint32_t n : {1000u, 10000u, 50000u, 250000u}) {
+        for (const auto& p : pipes) {
+            if (!run_case(p, "branch", n, 5000u, 1000u, false)) return 1;
+        }
+    }
+    for (const auto& p : pipes) {
+        if (!run_case(p, "branch", 250000u, 5000u, 200u, true)) return 1;
+    }
+    if (cfg.appendix_2m) {
+        for (const auto& p : {"OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"}) {
+            if (!run_case(p, "branch", 2'000'000u, 5000u, 100u, false)) return 1;
+        }
+    }
+    return 0;
+}
+
 void print_runtime_estimate() {
     std::cout << "=== Hardened Benchmark Runtime Estimate (Zen 3, single pinned core) ===\n"
               << "1) N x F Regime Map (10 N x 5 F = 50 cells, 4 pipelines + lookup_only, 1000 samples):\n"
@@ -832,6 +1051,18 @@ int main(int argc, char** argv) {
         return rc;
     }
 
+    if (cfg.mode == "pmu_roi") {
+        const int rc = run_pmu_roi_suite(cfg, *out);
+        if (rc == 0 && !meta_path.empty()) {
+            bench::write_metadata_json(
+                meta_path, "pmu_roi", cfg.raw_cli, bench::calibrate_timer_overhead_ns(),
+                {"OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"},
+                0u, {}, {}, nullptr, &env_check
+            );
+        }
+        return rc;
+    }
+
     RunContext ctx;
     ctx.timer_overhead_ns = bench::calibrate_timer_overhead_ns();
     ctx.env_valid = env_check.ok;
@@ -937,19 +1168,54 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (cfg.mode == "churn" || cfg.mode == "all") {
+    if (cfg.mode == "churn" || cfg.mode == "churn_low" || cfg.mode == "all") {
         const std::vector<uint32_t> ns = cfg.quick
             ? std::vector<uint32_t>{25000}
             : std::vector<uint32_t>{25000, 250000};
-        const std::vector<uint32_t> densities = cfg.quick
-            ? std::vector<uint32_t>{1, 50}
-            : std::vector<uint32_t>{1, 10, 50};
-        const std::vector<uint32_t> rates = cfg.quick
-            ? std::vector<uint32_t>{1, 50}
-            : std::vector<uint32_t>{1, 10, 50};
+        std::vector<uint32_t> densities;
+        std::vector<uint32_t> rates;
+        if (cfg.quick) {
+            densities = {1, 50};
+            rates     = {1, 50};
+        } else if (cfg.mode == "churn_low") {
+            densities = {1, 5};
+            rates     = {1, 5};
+        } else {
+            densities = {1, 10, 50};
+            rates     = {1, 10, 50};
+        }
         const uint32_t samp = cfg.quick ? 200u : 1000u;
         if (run_churn_matrix(cfg, ctx, *out, ns, densities, rates, samp) != 0) {
             return 1;
+        }
+    }
+
+    if (cfg.mode == "bridge") {
+        const std::vector<uint32_t> ns = {100u, 1000u, 10000u, 25000u, 50000u, 100000u, 250000u};
+        const uint32_t samp = cfg.quick ? 200u : cfg.regime_samples;
+        for (uint32_t n : ns) {
+            const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, 20000u, "periodic",
+                {"ingest_only", "fusion_tick_only", "hybrid_cycle"},
+                main_pipes, samp, false, false
+            );
+        }
+    }
+
+    if (cfg.mode == "headroom") {
+        const std::vector<uint32_t> ns = {1000u, 2500u, 5000u, 10000u, 25000u, 50000u, 100000u, 250000u};
+        const std::vector<uint32_t> fs = {100u, 1000u, 5000u};
+        const uint32_t samp = cfg.quick ? 500u : cfg.tail_samples;
+        for (uint32_t f : fs) {
+            for (uint32_t n : ns) {
+                const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+                run_lookup_and_pipelines_for_cell(
+                    cfg, ctx, *out, tbl, f, "periodic",
+                    {"hybrid_cycle"},
+                    main_pipes, samp, false, false
+                );
+            }
         }
     }
 

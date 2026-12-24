@@ -32,11 +32,23 @@ enum class EcsIngestAccess {
     RegistryGet
 };
 
+enum class EcsFusionIter {
+    RangeFor,
+    PoolEach,
+    ViewEach,
+    RawPages
+};
+
 // Headline idiomatic path uses CachedPoolGet (auto& pool = *hot_pool_; pool.get(e)).
-template <EcsChurnMode Mode, EcsIngestAccess IngestAccess = EcsIngestAccess::CachedPoolGet>
+template <EcsChurnMode Mode,
+          EcsIngestAccess IngestAccess = EcsIngestAccess::CachedPoolGet,
+          EcsFusionIter FusionIter = EcsFusionIter::RangeFor>
 class EcsEnttPipeline final : public ISensorPipeline {
 public:
     const char* name() const noexcept override {
+        if constexpr (FusionIter == EcsFusionIter::PoolEach)        return "ECS_EnTT_PoolEach";
+        if constexpr (FusionIter == EcsFusionIter::ViewEach)        return "ECS_EnTT_ViewEach";
+        if constexpr (FusionIter == EcsFusionIter::RawPages)        return "ECS_EnTT_RawPages";
         if constexpr (IngestAccess == EcsIngestAccess::ViewGet)     return "ECS_EnTT_ViewGet";
         if constexpr (IngestAccess == EcsIngestAccess::RegistryGet) return "ECS_EnTT_RegistryGet";
         if constexpr (Mode == EcsChurnMode::TagAddRemove)           return "ECS_EnTT";
@@ -45,6 +57,9 @@ public:
     }
 
     const char* display_name() const noexcept override {
+        if constexpr (FusionIter == EcsFusionIter::PoolEach)        return "ECS (EnTT pool.each)";
+        if constexpr (FusionIter == EcsFusionIter::ViewEach)        return "ECS (EnTT view.each)";
+        if constexpr (FusionIter == EcsFusionIter::RawPages)        return "ECS (EnTT pool.raw pages)";
         if constexpr (IngestAccess == EcsIngestAccess::ViewGet)     return "ECS (EnTT view::get)";
         if constexpr (IngestAccess == EcsIngestAccess::RegistryGet) return "ECS (EnTT registry::get)";
         if constexpr (Mode == EcsChurnMode::TagAddRemove)           return "ECS (EnTT Tag)";
@@ -72,12 +87,46 @@ public:
     }
 
     void run_fusion_tick(uint64_t now_ns, uint64_t timeout_ns) override {
-        auto& pool = registry_.storage<HotSensorRecord>();
-        for (auto& hot : pool) {
-            compute_fusion_tick_step(
-                hot.filtered_value, hot.peak_value, hot.last_ts_ns,
-                hot.update_count, hot.status_flags, hot.fused_value, now_ns, timeout_ns
-            );
+        auto& pool = *hot_pool_;
+        if constexpr (FusionIter == EcsFusionIter::RangeFor) {
+            for (auto& hot : pool) {
+                compute_fusion_tick_step(
+                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                    hot.update_count, hot.status_flags, hot.fused_value, now_ns, timeout_ns
+                );
+            }
+        } else if constexpr (FusionIter == EcsFusionIter::PoolEach) {
+            for (auto [e, hot] : pool.each()) {
+                (void)e;
+                compute_fusion_tick_step(
+                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                    hot.update_count, hot.status_flags, hot.fused_value, now_ns, timeout_ns
+                );
+            }
+        } else if constexpr (FusionIter == EcsFusionIter::ViewEach) {
+            auto v = registry_.view<HotSensorRecord>();
+            v.each([now_ns, timeout_ns](HotSensorRecord& hot) {
+                compute_fusion_tick_step(
+                    hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                    hot.update_count, hot.status_flags, hot.fused_value, now_ns, timeout_ns
+                );
+            });
+        } else if constexpr (FusionIter == EcsFusionIter::RawPages) {
+            constexpr std::size_t kPageSize = entt::component_traits<HotSensorRecord>::page_size;
+            std::size_t remaining = pool.size();
+            HotSensorRecord* const* pages = pool.raw();
+            for (std::size_t p = 0; remaining > 0; ++p) {
+                const std::size_t chunk = remaining < kPageSize ? remaining : kPageSize;
+                HotSensorRecord* ptr = pages[p];
+                for (std::size_t i = 0; i < chunk; ++i) {
+                    auto& hot = ptr[i];
+                    compute_fusion_tick_step(
+                        hot.filtered_value, hot.peak_value, hot.last_ts_ns,
+                        hot.update_count, hot.status_flags, hot.fused_value, now_ns, timeout_ns
+                    );
+                }
+                remaining -= chunk;
+            }
         }
     }
 
@@ -369,6 +418,18 @@ std::unique_ptr<ISensorPipeline> make_ecs_entt_registry_get_pipeline() {
     return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::RegistryGet>>();
 }
 
+std::unique_ptr<ISensorPipeline> make_ecs_entt_pool_each_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::CachedPoolGet, EcsFusionIter::PoolEach>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_ecs_entt_view_each_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::CachedPoolGet, EcsFusionIter::ViewEach>>();
+}
+
+std::unique_ptr<ISensorPipeline> make_ecs_entt_raw_pages_pipeline() {
+    return std::make_unique<EcsEnttPipeline<EcsChurnMode::TagAddRemove, EcsIngestAccess::CachedPoolGet, EcsFusionIter::RawPages>>();
+}
+
 std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name) {
     if (name == "OOP_Polymorphic" || name == "poly")             return make_oop_polymorphic_pipeline();
     if (name == "OOP_Encapsulated" || name == "encap")           return make_oop_encapsulated_pipeline();
@@ -383,6 +444,9 @@ std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name) 
     if (name == "ECS_EnTT_ViewGet")                              return make_ecs_entt_view_get_pipeline();
     if (name == "ECS_EnTT_PoolGet")                              return make_ecs_entt_pool_get_pipeline();
     if (name == "ECS_EnTT_RegistryGet")                          return make_ecs_entt_registry_get_pipeline();
+    if (name == "ECS_EnTT_PoolEach")                             return make_ecs_entt_pool_each_pipeline();
+    if (name == "ECS_EnTT_ViewEach")                             return make_ecs_entt_view_each_pipeline();
+    if (name == "ECS_EnTT_RawPages")                             return make_ecs_entt_raw_pages_pipeline();
     throw std::invalid_argument("Unknown pipeline name: " + name);
 }
 

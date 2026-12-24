@@ -69,7 +69,10 @@ int main() {
         "ECS_EnTT_FlagOnly",
         "ECS_EnTT_OwningGroup",
         "ECS_EnTT_ViewGet",
-        "ECS_EnTT_RegistryGet"
+        "ECS_EnTT_RegistryGet",
+        "ECS_EnTT_PoolEach",
+        "ECS_EnTT_ViewEach",
+        "ECS_EnTT_RawPages"
     };
 
     for (const auto& name : variants) {

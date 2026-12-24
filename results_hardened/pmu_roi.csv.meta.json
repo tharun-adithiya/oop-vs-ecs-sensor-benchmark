@@ -1,0 +1,28 @@
+{
+  "mode": "pmu_roi",
+  "env_valid": true,
+  "env_guard_reasons": [],
+  "cli_args": "./build/sensor_bench --mode pmu_roi --appendix-stress --out results_hardened/pmu_roi.csv",
+  "git_commit": "6f495b2b7d8f13ee213b48d7277e15f2ce5bb61b",
+  "compiler": "GNU 15.2.0",
+  "cmake_version": "4.2.3",
+  "entt_version": "3.14.0",
+  "yaml_cpp_version": "0.8.0",
+  "build_type": "Release",
+  "cxx_flags": "-O3 -march=native -g -DNDEBUG -fno-omit-frame-pointer ",
+  "kernel_version": "7.0.0-48-generic",
+  "cpu_model": "AMD Ryzen 5 5600X 6-Core Processor",
+  "governor": "performance",
+  "smt_active": "1",
+  "boost": "1",
+  "thp_enabled": "always [madvise] never",
+  "perf_event_paranoid": "1",
+  "affinity_mask": "3",
+  "timer_overhead_ns": 20.0000,
+  "signal_table_bytes": 0,
+  "pipeline_order": ["OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"],
+  "footprints": [
+  ],
+  "branch_taken_fractions": [
+  ]
+}
