@@ -39,7 +39,19 @@ This document records every measurement, statistical, architectural, and microar
 
 ## 4. Churn Definition & Decomposition
 
-- **Decoupled Alert Density (`D`) and Churn Rate (`C`):** `ChurnSchedule` initializes a deterministic permutation of `0..N-1` and sets `M = floor(N * D / 100)` channels to alerted (`D in {1%, 10%, 50%}`). On each `churn_toggle_phase(C)` tick, `K = max(1, floor(M * C / 100))` active channels are deactivated and `K` inactive channels are activated via a sliding window over the permutation, holding alert density `M / N` strictly constant across ticks (`C in {1%, 10%, 50%}`).
+- **Alert density `D` is relative to all `N` channels.** `ChurnSchedule::reset` alerts `M = floor(N * D / 100)` channels, raised to `1` if `D > 0`, `N > 1` and the floor is `0`, and capped at `N` (`include/bench/ChurnSchedule.hpp:36-43`). The alerted channels are the first `M` entries of a seeded permutation of `0..N-1` (`ChurnSchedule.hpp:22-34`, `46-48`).
+- **Churn rate `C` is relative to the alerted set `M`, not to all channels.** Each tick `ChurnSchedule::step` picks `K = min(max(1, floor(M * C / 100)), M, N - M)` with `M = active_count_` (`ChurnSchedule.hpp:56-60`). It does nothing if `N = 0`, `M = 0`, `M = N` or `C = 0` (`ChurnSchedule.hpp:53-55`).
+- **Toggles per tick.** `K` alerted channels are switched off and `K` non-alerted channels are switched on (`ChurnSchedule.hpp:62-67`). This document calls that `K` **pairs**, or `2K` **toggles** (one toggle = one channel changing state). At `N = 250,000`:
+
+  | `D` | `C` | `M` | `K` (pairs) | Toggles (`2K`) |
+  |---|---|---|---|---|
+  | `1%` | `1%` | `2,500` | `25` | `50` |
+  | `1%` | `5%` | `2,500` | `125` | `250` |
+  | `5%` | `1%` | `12,500` | `125` | `250` |
+  | `5%` | `5%` | `12,500` | `625` | `1,250` |
+
+- **How density stays constant.** The alerted set is a window of `M` consecutive permutation entries starting at `cursor_`. Pair `j` switches off `perm_[cursor_ + j]` and switches on `perm_[cursor_ + M + j]` (indices mod `N`), then `cursor_` advances by `K` (`ChurnSchedule.hpp:62-68`). The window keeps size `M`, and the cap `K <= min(M, N - M)` keeps the two index ranges disjoint.
+- **Same schedule in every pipeline.** Each `churn_toggle_phase` calls `ChurnSchedule::step` once: `src/OopPipelines.cpp:163-170`, `315-328`, `489-496` and `src/EcsPipeline.cpp:170-177`. The per-toggle work differs by layout: flag writes (`OopPipelines.cpp:70-77`, `319-326`), flag plus tick array and, for index list or bitset, the alert structure (`OopPipelines.cpp:575-603`), or flag plus `AlertStateComponent` emplace/remove (`EcsPipeline.cpp:370-384`; flag only for `ECS_EnTT_FlagOnly`). The `run_churn_tick` methods use `should_toggle_alert` instead and are not governed by this definition.
 - **Two Timed Phases:** `churn_toggle` times only toggling `K` entities; `churn_consume` times only iterating/summing `update_count` over currently alerted entities (with untimed `churn_toggle_phase` in `pre_fn`; `process_batch` is NOT run inside the churn loop because `compute_sensor_step` overwrites `status_flags`, which would clear bit `0x40` in flag-only variants). All 8 variants (`OOP_Polymorphic`, `OOP_Encapsulated`, `Manual_SoA_HotCold`, `Manual_SoA_IndexList`, `Manual_SoA_Bitset`, `ECS_EnTT`, `ECS_EnTT_FlagOnly`, `ECS_EnTT_OwningGroup`) are verified to produce identical checksums.
 
 ## 5. Statistical & Timer Policy
