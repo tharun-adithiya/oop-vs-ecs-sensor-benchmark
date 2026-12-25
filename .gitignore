@@ -2,6 +2,8 @@
 build/
 build-*/
 cmake-build-*/
+data/
+data-*/
 CMakeFiles/
 CMakeCache.txt
 compile_commands.json
@@ -41,4 +43,6 @@ manuscript_final.pdf
 !results_baseline/*.csv
 !results_baseline/*.csv
 
-
+#Ignore claude files
+.claude/
+.claude-*/
