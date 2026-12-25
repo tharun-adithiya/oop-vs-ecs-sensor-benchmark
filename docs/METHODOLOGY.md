@@ -73,13 +73,18 @@ Exact event descriptions quoted from `perf list --details` on this machine:
 
 Using in-process `perf_event_open` Region-of-Interest (ROI) counting around **only** the timed loop (two 4-event hardware groups, zero multiplexing, `exclude_kernel=1`), each Zen 3 cache line is **64 B**. For `run_fusion_tick` at `N=250,000` (`250,000,000` visits over `1,000` ticks) and `N=2,000,000` (`200,000,000` visits over `100` ticks):
 
-| Variant | Entity Stride / Layout | Predicted Lines / Visit | Measured `L1d_miss / visit` (`N=250k` / `2M`) | Measured `L2_dmnd_miss / visit` (`N=250k` / `2M`) | Explanation |
-|---|---|---|---|---|---|
-| `Manual_SoA_HotCold` | Contiguous 32 B `HotSensorRecord` | **0.50 lines** | `0.500` / `0.500` | `0.001` / `0.003` | Exact match to 32 B / 64 B; hardware L2 prefetcher absorbs sequential stream (`IPC = 5.058`) |
-| `ECS_EnTT` (`range-for`) | 32 B packed pages (1024/page) | **0.50 lines** | `0.501` / `0.501` | `0.002` / `0.002` | Identical cache traffic to SoA; 7 extra insns/elem (`23.0 vs 16.0`) explain `1.69×` latency. The gap comes from EnTT's paged iterator (about 7 extra instructions per element) and closes to about 1.03× with page-wise iteration, which has the same memory traffic. |
-| ECS (tuned, page-wise) | Direct `pool.raw()` page scan | **0.50 lines** | `0.502` / `0.502` | `0.002` / `0.002` | Eliminates iterator overhead (`16.01` insns/elem, `1.03×` vs SoA) |
-| `OOP_Encapsulated` | 272 B `SensorObject` (4.25 lines) | **1.00–2.00** (1.50 avg) | `1.501` / `1.503` | `0.746` / `1.507` | 68 MB footprint spills 32 MiB L3 at `N=250k`; strided demand L2 misses stall core (`IPC = 0.866` / `0.272`) |
-| `OOP_Polymorphic` | `unique_ptr` (8 B) + 280 B heap node | **1.125** (seq. heap) | `1.127` / *(N/A)* | `0.387` / *(N/A)* | Contiguous arena fast-mode; fragmented heap placement increases `dTLB` `4.7×` and `L2` `9.3×` |
+- **Distinct lines touched per visit** is the number of different 64 B lines that one visit's 32 B hot record overlaps, averaged over all visits.
+- **New lines per visit (scan average)** is the number of different 64 B lines the whole contiguous scan touches, divided by the number of visits.
+
+The **scan average** is the figure comparable to the PMU `L1d_miss / visit` counters, because a line already brought in by the previous visit does not miss again. Both are derived from the real struct layouts by `tests/layout_report.cpp` (CTest `layout_report_check`), for base addresses 0, 16, 32 and 48 mod 64. A 32 B record straddles two lines at base 16 or 48 mod 64, which raises the distinct-lines-touched figure from 1.0 to 1.5 without changing the sequential-scan average of 0.5. For `OOP_Encapsulated` (272 B stride, hot record at offset 8) both figures are exactly 1.5 at all four bases.
+
+| Variant | Entity Stride / Layout | Predicted new lines / visit (scan average) | Predicted distinct lines touched / visit | Measured `L1d_miss / visit` (`N=250k` / `2M`) | Measured `L2_dmnd_miss / visit` (`N=250k` / `2M`) | Explanation |
+|---|---|---|---|---|---|---|
+| `Manual_SoA_HotCold` | Contiguous 32 B `HotSensorRecord` | **0.5 lines** | 1.0 or 1.5 (by base address) | `0.500` / `0.500` | `0.001` / `0.003` | Exact match to 32 B / 64 B; hardware L2 prefetcher absorbs sequential stream (`IPC = 5.058`) |
+| `ECS_EnTT` (`range-for`) | 32 B packed pages (1024/page) | **0.5 lines** | 1.0 or 1.5 (by base address) | `0.501` / `0.501` | `0.002` / `0.002` | Identical cache traffic to SoA; 7 extra insns/elem (`23.0 vs 16.0`) explain `1.69×` latency. The gap comes from EnTT's paged iterator (about 7 extra instructions per element) and closes to about 1.03× with page-wise iteration, which has the same memory traffic. |
+| ECS (tuned, page-wise) | Direct `pool.raw()` page scan | **0.5 lines** | 1.0 or 1.5 (by base address) | `0.502` / `0.502` | `0.002` / `0.002` | Eliminates iterator overhead (`16.01` insns/elem, `1.03×` vs SoA) |
+| `OOP_Encapsulated` | 272 B `SensorObject` (4.25 lines) | **1.5 lines** | 1.5 | `1.501` / `1.503` | `0.746` / `1.507` | 68 MB footprint spills 32 MiB L3 at `N=250k`; strided demand L2 misses stall core (`IPC = 0.866` / `0.272`) |
+| `OOP_Polymorphic` | `unique_ptr` (8 B) + 280 B heap node | **1.125** (seq. heap) | not derived | `1.127` / *(N/A)* | `0.387` / *(N/A)* | Contiguous arena fast-mode; fragmented heap placement increases `dTLB` `4.7×` and `L2` `9.3×` |
 
 *Note:* `l2_cache_req_stat.ls_rd_blk_c` explicitly excludes L2 hardware prefetcher fills, which is why sequential 32 B streams (`Manual_SoA_HotCold` and `ECS_EnTT`) show `0.001–0.003` demand L2 misses/visit while `OOP_Encapsulated` suffers `0.746` (`N=250k`) to `1.507` (`N=2M`) demand L2 misses/visit.
 

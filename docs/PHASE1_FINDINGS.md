@@ -103,6 +103,20 @@ Measured with in-process `perf_event_open` around **only** the timed loop (`N=25
 | `fusion` (warm, appx) | `2M` | `ECS_EnTT` | `5,551.54` (`55.52%`) | `20.62` | `1.549` | `0.501` | `0.002` | `0.000` | `0.008` | `0.003%` |
 | `fusion` (warm, appx) | `2M` | `OOP_Encapsulated` | `25,049.00` (`250.5%`) | `16.00` | `0.272` | `1.501` | `1.507` | `0.181` | `0.055` | `0.005%` |
 
+**Cache lines per visit, predicted vs measured** (`fusion`, warm, `N=250k`; derivation in `tests/layout_report.cpp`):
+
+- **Distinct lines touched per visit** is the number of different 64 B lines that one visit's 32 B hot record overlaps, averaged over all visits.
+- **New lines per visit (scan average)** is the number of different 64 B lines the whole contiguous scan touches, divided by the number of visits.
+
+The **scan average** is the figure comparable to the PMU `L1d_miss / visit` counters, because a line already brought in by the previous visit does not miss again.
+
+| Layout | Predicted distinct lines touched / visit | Predicted new lines / visit (scan average) | Measured `L1d_miss / visit` (`pmu_roi.csv`) |
+|---|---|---|---|
+| `Manual_SoA_HotCold` | 1.0 or 1.5 (by base address) | 0.5 | `0.500` |
+| `ECS_EnTT` | 1.0 or 1.5 (by base address) | 0.5 | `0.501` |
+| ECS (tuned, page-wise) | 1.0 or 1.5 (by base address) | 0.5 | `0.502` |
+| `OOP_Encapsulated` | 1.5 | 1.5 | `1.501` |
+
 - **Why `ECS_EnTT` `fusion` is `1.69×` slower than `Manual_SoA_HotCold` at `N=250k`:** Both touch `0.500–0.501` cache lines/visit, but EnTT's `storage_iterator::operator[]` executes 7 extra instructions per element (`dec rdx; mov; shr 0xa; and 0x3ff; shl 5; mov (%rcx,%rdi,8); add`, `23.00` vs `16.00` insns/elem). Iterating `pool.raw()` per 1,024-entity page (ECS (tuned, page-wise)) drops instructions to `16.01`/elem and closes latency to **`175.94 µs` (`1.03×`)**. The gap comes from EnTT's paged iterator (about 7 extra instructions per element) and closes to about 1.03× with page-wise iteration, which has the same memory traffic.
 
 ---

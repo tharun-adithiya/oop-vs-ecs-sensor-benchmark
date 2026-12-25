@@ -111,6 +111,12 @@ if(BUILD_TESTING)
     add_test(NAME timer_metrics_check COMMAND test_timer_and_metrics)
     set_tests_properties(timer_metrics_check PROPERTIES LABELS "correctness")
 
+    add_executable(test_layout_report tests/layout_report.cpp)
+    target_link_libraries(test_layout_report PRIVATE sensor_core)
+    target_compile_options(test_layout_report PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME layout_report_check COMMAND test_layout_report)
+    set_tests_properties(layout_report_check PROPERTIES LABELS "correctness")
+
     add_test(
         NAME quick_perf_smoke
         COMMAND sensor_bench --quick --mode regime --out ${CMAKE_CURRENT_BINARY_DIR}/quick_smoke.csv
