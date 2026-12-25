@@ -93,7 +93,7 @@ Measured with in-process `perf_event_open` around **only** the timed loop (`N=25
 | `fusion` (warm) | `250k` | `ECS_EnTT` (`range-for`) | `287.89` (`2.88%`) | **`23.00`** | `4.319` | `0.501` | `0.002` | `0.000` | `0.007` | `0.034%` |
 | `fusion` (warm) | `250k` | `ECS_EnTT_PoolEach` | `287.81` (`2.88%`) | `23.00` | `4.329` | `0.501` | `0.002` | `0.000` | `0.007` | `0.034%` |
 | `fusion` (warm) | `250k` | `ECS_EnTT_ViewEach` | `287.87` (`2.88%`) | `23.00` | `4.321` | `0.501` | `0.002` | `0.000` | `0.007` | `0.036%` |
-| `fusion` (warm) | `250k` | `ECS_EnTT_RawPages` | **`175.94`** (`1.76%`) | **`16.01`** | **`4.894`** | `0.502` | `0.002` | `0.000` | `0.007` | `0.084%` |
+| `fusion` (warm) | `250k` | ECS (tuned, page-wise) | **`175.94`** (`1.76%`) | **`16.01`** | **`4.894`** | `0.502` | `0.002` | `0.000` | `0.007` | `0.084%` |
 | `fusion` (warm) | `250k` | `OOP_Encapsulated` | `928.44` (`9.28%`) | `16.00` | `0.866` | `1.501` | `0.746` | `0.063` | `0.066` | `0.035%` |
 | `fusion` (warm) | `250k` | `OOP_Polymorphic` | `603.93` (`6.04%`) | `17.00` | `1.465` | `1.127` | `0.387` | `0.009` | `0.072` | `0.034%` |
 | `fusion` (cold) | `250k` | `Manual_SoA_HotCold` | `711.63` (`7.12%`) | `16.00` | `1.215` | `0.500` | `0.002` | `0.000` | `0.008` | `0.039%` |
@@ -103,7 +103,7 @@ Measured with in-process `perf_event_open` around **only** the timed loop (`N=25
 | `fusion` (warm, appx) | `2M` | `ECS_EnTT` | `5,551.54` (`55.52%`) | `20.62` | `1.549` | `0.501` | `0.002` | `0.000` | `0.008` | `0.003%` |
 | `fusion` (warm, appx) | `2M` | `OOP_Encapsulated` | `25,049.00` (`250.5%`) | `16.00` | `0.272` | `1.501` | `1.507` | `0.181` | `0.055` | `0.005%` |
 
-- **Why `ECS_EnTT` `fusion` is `1.69×` slower than `Manual_SoA_HotCold` at `N=250k`:** Both touch `0.500–0.501` cache lines/visit, but EnTT's `storage_iterator::operator[]` executes 7 extra instructions per element (`dec rdx; mov; shr 0xa; and 0x3ff; shl 5; mov (%rcx,%rdi,8); add`, `23.00` vs `16.00` insns/elem). Iterating `pool.raw()` per 1,024-entity page (`ECS_EnTT_RawPages`) drops instructions to `16.01`/elem and closes latency to **`175.94 µs` (`1.03×`)**.
+- **Why `ECS_EnTT` `fusion` is `1.69×` slower than `Manual_SoA_HotCold` at `N=250k`:** Both touch `0.500–0.501` cache lines/visit, but EnTT's `storage_iterator::operator[]` executes 7 extra instructions per element (`dec rdx; mov; shr 0xa; and 0x3ff; shl 5; mov (%rcx,%rdi,8); add`, `23.00` vs `16.00` insns/elem). Iterating `pool.raw()` per 1,024-entity page (ECS (tuned, page-wise)) drops instructions to `16.01`/elem and closes latency to **`175.94 µs` (`1.03×`)**. The gap comes from EnTT's paged iterator (about 7 extra instructions per element) and closes to about 1.03× with page-wise iteration, which has the same memory traffic.
 
 ---
 
