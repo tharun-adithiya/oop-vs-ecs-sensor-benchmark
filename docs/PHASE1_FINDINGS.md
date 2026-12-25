@@ -153,8 +153,35 @@ Headline low-density / low-churn results at `N = 250,000` (`p50` µs, `%` of 10 
 
 *(Extreme `D=10%–50%, C=10%–50%` matrix is archived in `results_hardened/churn_summary.csv` and `fig3b_churn_extreme_appendix.{png,pdf}`.)*
 
-### Break-Even Model (`T` Toggle Pairs per Consume at `N=250,000`)
-Let `t_flip` be the marginal cost per deactivated+activated pair and `C_cons` be the consume scan cost:
-- **`Manual_SoA_IndexList` vs. Full-Scan (`Manual_SoA_HotCold`)**: `IndexList` saves `~278.7 µs` per consume at `D=5%` (`289.8 - 11.1 µs`) at a marginal toggle overhead of `~7.2 ns`/pair (`(8.22 - 3.75 µs) / 625 pairs`). Break-even `T* = 278.7 µs / 0.0072 µs ≈ 38,700` pairs/consume (so `IndexList` wins throughout `D<=10%`, losing only when both `D=50%` and `C=50%` (`62,500` flips): `903.8 µs` vs `636.0 µs`).
-- **`ECS_EnTT_OwningGroup` vs. Tag-View (`ECS_EnTT`)**: At `D=1%`, `OwningGroup` saves `11.89 µs`/consume (`13.15 - 1.26 µs`) and costs `~47 ns`/pair extra (`18.04 - 12.16 µs` at `125` pairs) -> break-even `T* ≈ 253` pairs/consume (`C ≈ 10%`). At `D=5%`, it saves `69.14 µs`/consume and costs `~56 ns`/pair extra (`35.03 µs` at `625` pairs) -> break-even `T* ≈ 1,235` pairs/consume (`C ≈ 10%`).
-- **`Manual_SoA_IndexList` vs. `ECS_EnTT_OwningGroup`**: `IndexList` is `6.4×–10.4×` faster per toggle (`2.84 vs 18.04 µs` at `D=1%, C=5%`; `8.22 vs 85.74 µs` at `D=5%, C=5%`) while keeping consume within `0.4–4.9 µs`, strictly dominating `OwningGroup` across all `(D, C)` regimes.
+### Break-Even Model (Toggles per Consume, `N=250,000`)
+
+One **toggle** is one channel changing alert state; one deactivate/activate pair is 2 toggles (definitions: `docs/METHODOLOGY.md` section 4). With `T` toggles between consumes, variant `v` costs `cost_v(T) = T * t_v + Q_v`, where `t_v` = toggle-phase time / toggles per tick and `Q_v` = consume time. For variant `A` with the cheaper consume and the dearer toggle:
+
+`T* = (Q_B - Q_A) / (t_A - t_B)`: `A` wins for `T < T*`, `B` wins for `T > T*`.
+
+Inputs are the `C=5%` columns of the table above (`churn_low_summary.csv`): `250` toggles/tick at `D=1%`, `1,250` at `D=5%`.
+
+| Variant | `t_v` ns/toggle (`D=1%` / `D=5%`) | `Q_v` µs (`D=1%` / `D=5%`) |
+|---|---|---|
+| Full scan (`Manual_SoA_HotCold`) | `7.1` / `3.0` | `290.14` / `289.79` |
+| Bitset | `10.4` / `3.4` | `12.69` / `25.84` |
+| Index list | `11.4` / `6.6` | `1.63` / `11.12` |
+| Tag view (`ECS_EnTT`) | `48.6` / `40.6` | `13.15` / `75.38` |
+| Owning group | `72.2` / `68.6` | `1.26` / `6.24` |
+
+| Comparison (first wins below `T*`) | `T*` at `D=1%` | `T*` at `D=5%` |
+|---|---:|---:|
+| Owning group vs index list | `6` | `79` |
+| Owning group vs bitset | `185` | `301` |
+| Owning group vs tag view | `506` | `2,467` |
+| Owning group vs full scan | `4,439` | `4,323` |
+| Tag view vs full scan | `6,665` | `5,707` |
+| Index list vs bitset | `11,060` | `4,623` |
+| Index list vs full scan | `67,409` | `77,928` |
+| Bitset vs full scan | `84,588` | `673,342` |
+
+Bitset and index list are cheaper than tag view in both toggle and consume at both densities, so those two comparisons have no break-even.
+
+- **One consume per tick** (`T = 250` or `1,250`): the index list has the lowest total at `D=5%` (`19.34 µs`, table above).
+- **Index list vs owning group:** the index list is `6.4×` to `10.4×` cheaper per toggle, but it does **not** dominate: the owning group's consume is cheaper, so it wins when consumes are frequent (`T < 6` at `D=1%`, `T < 79` at `D=5%`).
+- **Limits:** `t_v` and `Q_v` are taken as independent of `T`. `T*` values above `1,250` are extrapolations beyond the toggle counts in these cells. `T*` values that divide by a small difference (bitset vs full scan) are very sensitive to noise.
