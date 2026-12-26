@@ -113,12 +113,18 @@ def bootstrap_ratio_ci(base_vals, cand_vals, n_boot=1000, seed=42):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", default="build/sensor_bench")
-    ap.add_argument("--mode", default="all", choices=["all", "regime", "tail", "churn", "churn_low", "branch", "cold", "bridge", "headroom"])
+    ap.add_argument("--mode", default="all", choices=[
+        "all", "regime", "tail", "churn", "churn_low", "branch", "cold",
+        "bridge", "headroom", "hybrid_breakdown", "heap_bimodality", "vehicle_scale"
+    ])
     ap.add_argument("--launches", type=int, default=10)
     ap.add_argument("--core", type=int, default=3)
     ap.add_argument("--sibling", type=int, default=9)
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--force-env", action="store_true")
+    ap.add_argument("--appendix-stress", action="store_true")
+    ap.add_argument("--headroom-pct", type=float, default=10.0)
+    ap.add_argument("--heap-state", default="", choices=["", "fresh", "aged", "both"])
     ap.add_argument("--out-dir", default="results_hardened")
     args = ap.parse_args()
 
@@ -132,34 +138,49 @@ def main():
 
     launch_dfs = []
     launch_logs = []
+    # For heap_bimodality with both states (default), run fresh & aged in separate launches
+    # so "fresh" always starts with an unfragmented glibc ptmalloc heap.
+    heap_states_to_run = (
+        ["fresh", "aged"]
+        if (args.mode == "heap_bimodality" and args.heap_state in ("", "both"))
+        else ([args.heap_state] if args.heap_state else [""])
+    )
     for r in range(1, args.launches + 1):
-        csv_path = out_dir / f"{args.mode}_run{r}.csv"
-        cmd = [
-            "taskset", "-c", str(args.core),
-            args.bin,
-            "--mode", args.mode,
-            "--run-id", str(r),
-            "--order-seed", str(1000 + r * 7919),
-            "--out", str(csv_path),
-        ]
-        if args.quick:
-            cmd.append("--quick")
-        if args.force_env:
-            cmd.append("--force-env")
-        rc, elapsed, sib_busy = run_with_mpstat(cmd, args.core, args.sibling)
-        if rc != 0:
-            print(f"Launch {r} failed with exit {rc}", file=sys.stderr)
-            return rc
-        sib_noisy = sib_busy > 5.0
-        print(f"[Launch {r}/{args.launches}] elapsed={elapsed:.2f}s, sibling_cpu{args.sibling}_max_busy={sib_busy:.2f}%"
-              + (" [NOISY_SIBLING]" if sib_noisy else ""))
-        df = pd.read_csv(csv_path)
-        if not env_info["env_valid"]:
-            df["env_valid"] = "INVALID"
-        df["sibling_busy_pct"] = sib_busy
-        df["sibling_noisy"] = int(sib_noisy)
-        launch_dfs.append(df)
-        launch_logs.append({"run_id": r, "elapsed_s": elapsed, "sibling_max_busy_pct": sib_busy, "sibling_noisy": sib_noisy})
+        for hstate in heap_states_to_run:
+            suffix = f"_{hstate}" if (args.mode == "heap_bimodality" and hstate) else ""
+            csv_path = out_dir / f"{args.mode}{suffix}_run{r}.csv"
+            cmd = [
+                "taskset", "-c", str(args.core),
+                args.bin,
+                "--mode", args.mode,
+                "--run-id", str(r),
+                "--order-seed", str(1000 + r * 7919),
+                "--out", str(csv_path),
+            ]
+            if args.headroom_pct != 10.0:
+                cmd.extend(["--headroom-pct", str(args.headroom_pct)])
+            if hstate:
+                cmd.extend(["--heap-state", hstate])
+            if args.appendix_stress:
+                cmd.append("--appendix-stress")
+            if args.quick:
+                cmd.append("--quick")
+            if args.force_env:
+                cmd.append("--force-env")
+            rc, elapsed, sib_busy = run_with_mpstat(cmd, args.core, args.sibling)
+            if rc != 0:
+                print(f"Launch {r}{suffix} failed with exit {rc}", file=sys.stderr)
+                return rc
+            sib_noisy = sib_busy > 5.0
+            print(f"[Launch {r}/{args.launches}{suffix}] elapsed={elapsed:.2f}s, sibling_cpu{args.sibling}_max_busy={sib_busy:.2f}%"
+                  + (" [NOISY_SIBLING]" if sib_noisy else ""))
+            df = pd.read_csv(csv_path)
+            if not env_info["env_valid"]:
+                df["env_valid"] = "INVALID"
+            df["sibling_busy_pct"] = sib_busy
+            df["sibling_noisy"] = int(sib_noisy)
+            launch_dfs.append(df)
+            launch_logs.append({"run_id": r, "heap_state": hstate, "elapsed_s": elapsed, "sibling_max_busy_pct": sib_busy, "sibling_noisy": sib_noisy})
 
     full_df = pd.concat(launch_dfs, ignore_index=True)
     raw_out = out_dir / f"{args.mode}_all_launches.csv"

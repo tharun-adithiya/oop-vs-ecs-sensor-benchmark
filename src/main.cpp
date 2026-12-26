@@ -61,6 +61,8 @@ struct CliConfig {
     uint64_t    order_seed     = 0;
     uint32_t    tail_samples   = 10'000;
     uint32_t    regime_samples = 1'000;
+    double      headroom_pct   = 10.0;
+    std::string heap_state     = "fresh";  // fresh | aged | both
     // --single args
     std::string single_pipe     = "OOP_Encapsulated";
     std::string single_workload = "branch";
@@ -81,6 +83,83 @@ std::vector<std::string> split_csv_arg(const std::string& s) {
 
 std::vector<std::string> default_main_pipelines() {
     return {"OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"};
+}
+
+std::vector<std::string> all_core_and_rawpages_pipelines() {
+    return {"OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT", "ECS_EnTT_RawPages"};
+}
+
+struct AgedHeapGuard {
+    std::vector<std::unique_ptr<uint8_t[]>> anchors;
+
+    explicit AgedHeapGuard(uint64_t seed = 0xA9E0FACE1234ULL) {
+        // Deliberately scatter glibc ptmalloc pages/bins by allocating ~240k mixed
+        // blocks (64 B..2048 B), retaining ~40k small anchors across pages while freeing ~200k.
+        constexpr std::size_t kTotal = 240'000;
+        std::vector<std::unique_ptr<uint8_t[]>> temp;
+        temp.reserve(kTotal);
+        anchors.reserve(kTotal / 5);
+        uint64_t x = seed;
+        auto next_u64 = [&]() -> uint64_t {
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            return x * 0x2545F4914F6CDD1DULL;
+        };
+        for (std::size_t i = 0; i < kTotal; ++i) {
+            const uint64_t r = next_u64();
+            const std::size_t sz = (i % 6u == 0u) ? 32u : (64u + static_cast<std::size_t>(r % 1920u));
+            auto ptr = std::make_unique<uint8_t[]>(sz);
+            ptr[0] = static_cast<uint8_t>(r & 0xFFu);
+            if ((i % 6u) == 0u) {
+                anchors.push_back(std::move(ptr));
+            } else {
+                temp.push_back(std::move(ptr));
+                if (temp.size() > 8000u && (r & 3u) == 0u) {
+                    const std::size_t drop_idx = static_cast<std::size_t>(next_u64() % temp.size());
+                    temp[drop_idx].reset();
+                }
+            }
+        }
+        temp.clear();
+    }
+};
+
+bench::BenchStats summarize_raw_samples(
+    std::vector<double>& samples_ns,
+    uint64_t steady_allocs,
+    const struct rusage& ru_before,
+    const struct rusage& ru_after
+) {
+    bench::BenchStats st{};
+    st.samples = static_cast<uint32_t>(samples_ns.size());
+    st.batched = false;
+    st.batch_k = 1u;
+    st.steady_allocs = steady_allocs;
+    st.nivcsw = ru_after.ru_nivcsw - ru_before.ru_nivcsw;
+    st.nvcsw  = ru_after.ru_nvcsw - ru_before.ru_nvcsw;
+    st.majflt = ru_after.ru_majflt - ru_before.ru_majflt;
+    st.minflt = ru_after.ru_minflt - ru_before.ru_minflt;
+    st.noisy_flag = (st.majflt > 0) || (st.nivcsw > static_cast<long>(std::max<uint32_t>(5u, st.samples / 100u)));
+    if (samples_ns.empty()) return st;
+    std::sort(samples_ns.begin(), samples_ns.end());
+    auto pct = [&](double q) -> double {
+        std::size_t idx = static_cast<std::size_t>(q * static_cast<double>(samples_ns.size()));
+        if (idx >= samples_ns.size()) idx = samples_ns.size() - 1;
+        return samples_ns[idx];
+    };
+    st.p50_ns = pct(0.50);
+    st.iqr_ns = pct(0.75) - pct(0.25);
+    st.valid_p99  = (st.samples >= 10'000u);
+    st.valid_p999 = (st.samples >= 100'000u);
+    if (st.valid_p99) {
+        st.p99_ns    = pct(0.99);
+        st.jitter_ns = st.p99_ns - st.p50_ns;
+    }
+    if (st.valid_p999) {
+        st.p999_ns = pct(0.999);
+    }
+    return st;
 }
 
 std::vector<std::string> all_churn_pipelines() {
@@ -820,7 +899,7 @@ int run_pmu_roi_suite(const CliConfig& cfg, std::ostream& out) {
                 20u, samp, false, fl, p50_ns
             );
             g_sink_f = pipe->get_filtered_value(n - 1);
-        } else if (wl == "fusion") {
+        } else if (wl == "fusion" || wl == "fusion_aged") {
             uint64_t sim_now = rb.prime.back().timestamp_ns;
             pm = measure_pmu_roi(
                 [&](uint32_t it) {
@@ -830,6 +909,18 @@ int run_pmu_roi_suite(const CliConfig& cfg, std::ostream& out) {
                 },
                 [&](uint32_t) { pipe->run_fusion_tick(sim_now, kTimeoutNs); },
                 30u, samp, true, fl, p50_ns
+            );
+            g_sink_f = pipe->get_fused_value(n - 1);
+        } else if (wl == "hybrid") {
+            pm = measure_pmu_roi(
+                [](uint32_t) {},
+                [&](uint32_t it) {
+                    const auto& b = rb.ticks[it % ring];
+                    pipe->process_batch(b);
+                    const uint64_t now_ns = b.empty() ? 2'000'000'000ULL : (b.back().timestamp_ns + 500'000ULL);
+                    pipe->run_fusion_tick(now_ns, kTimeoutNs);
+                },
+                20u, samp, false, fl, p50_ns
             );
             g_sink_f = pipe->get_fused_value(n - 1);
         } else if (wl == "branch") {
@@ -852,7 +943,9 @@ int run_pmu_roi_suite(const CliConfig& cfg, std::ostream& out) {
         }
         const double ops = (wl == "ingest")
             ? static_cast<double>(samp) * static_cast<double>(f)
-            : static_cast<double>(samp) * static_cast<double>(n);
+            : (wl == "hybrid")
+                ? static_cast<double>(samp) * static_cast<double>(f + n)
+                : static_cast<double>(samp) * static_cast<double>(n);
         const double insn_per_op = ops > 0.0 ? static_cast<double>(pm.instructions) / ops : 0.0;
 
         out << env_str << "," << pname << "," << wl << "," << (cold ? "cold" : "warm") << ","
@@ -894,23 +987,37 @@ int run_pmu_roi_suite(const CliConfig& cfg, std::ostream& out) {
         if (!run_case(p, "fusion", 250000u, 5000u, 200u, true)) return 1;
     }
     if (cfg.appendix_2m) {
-        for (const auto& p : {"OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT", "ECS_EnTT_RawPages"}) {
+        for (const auto& p : {"OOP_Polymorphic", "OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT", "ECS_EnTT_RawPages"}) {
             if (!run_case(p, "fusion", 2'000'000u, 5000u, 100u, false)) return 1;
         }
     }
 
-    // 3. Branch-heavy warm across N + cold @ N=250k + N=2M appendix
+    // 3. Branch-heavy warm across N + cold @ N=250k + N=2M appendix (all 5 core+RawPages variants)
+    const std::vector<std::string> branch_pipes = all_core_and_rawpages_pipelines();
     for (uint32_t n : {1000u, 10000u, 50000u, 250000u}) {
-        for (const auto& p : pipes) {
+        for (const auto& p : branch_pipes) {
             if (!run_case(p, "branch", n, 5000u, 1000u, false)) return 1;
         }
     }
-    for (const auto& p : pipes) {
+    for (const auto& p : branch_pipes) {
         if (!run_case(p, "branch", 250000u, 5000u, 200u, true)) return 1;
     }
     if (cfg.appendix_2m) {
-        for (const auto& p : {"OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"}) {
+        for (const auto& p : branch_pipes) {
             if (!run_case(p, "branch", 2'000'000u, 5000u, 100u, false)) return 1;
+        }
+    }
+
+    // 4. Hybrid cycle @ N=250k, F=20,000 (superadditivity diagnosis)
+    for (const auto& p : pipes) {
+        if (!run_case(p, "hybrid", 250000u, 20000u, 500u, false)) return 1;
+    }
+
+    // 5. Aged heap fusion @ N=250k (Poly bimodality diagnosis)
+    {
+        AgedHeapGuard heap_guard(0xA9E0FACE1234ULL);
+        for (const auto& p : {"OOP_Polymorphic", "OOP_Encapsulated"}) {
+            if (!run_case(p, "fusion_aged", 250000u, 5000u, 1000u, false)) return 1;
         }
     }
     return 0;
@@ -967,6 +1074,8 @@ CliConfig parse_args(int argc, char** argv) {
         else if (arg == "--order-seed")      cfg.order_seed = std::stoull(need_val(arg));
         else if (arg == "--samples")         cfg.tail_samples = static_cast<uint32_t>(std::stoul(need_val(arg)));
         else if (arg == "--regime-samples")  cfg.regime_samples = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--headroom-pct")    cfg.headroom_pct = std::stod(need_val(arg));
+        else if (arg == "--heap-state")      cfg.heap_state = need_val(arg);
         else if (arg == "--single") {
             cfg.mode = "single";
             if (i + 4 < argc) {
@@ -978,11 +1087,11 @@ CliConfig parse_args(int argc, char** argv) {
         } else if (arg == "--help" || arg == "-h") {
             std::cout << "Usage: sensor_bench [options]\n"
                       << "  --legacy [--stress | --single PIPE WL N F]\n"
-                      << "  --mode <all|regime|tail|churn|branch|cold|single|estimate>\n"
+                      << "  --mode <all|regime|tail|churn|churn_low|branch|cold|bridge|headroom|hybrid_breakdown|heap_bimodality|vehicle_scale|pmu_roi|single|estimate>\n"
                       << "  --mapping <dense|sparse|both>  --traffic <periodic|natural>\n"
                       << "  --pipelines <csv>  --order-seed <u64>  --run-id <u32>\n"
-                      << "  --samples <u32>  --regime-samples <u32>  --cold-cache\n"
-                      << "  --quick  --appendix-stress  --force-env  --estimate\n"
+                      << "  --samples <u32>  --regime-samples <u32>  --headroom-pct <pct>  --heap-state <fresh|aged|both>\n"
+                      << "  --cold-cache  --quick  --appendix-stress  --force-env  --estimate\n"
                       << "  --out <csv>  --meta-out <json>\n";
             std::exit(0);
         } else {
@@ -1155,6 +1264,8 @@ int main(int argc, char** argv) {
     }
 
     if (cfg.mode == "branch" || cfg.mode == "all") {
+        const std::vector<std::string> branch_pipes =
+            cfg.pipelines_arg.empty() ? all_core_and_rawpages_pipelines() : main_pipes;
         const std::vector<uint32_t> ns = cfg.quick
             ? std::vector<uint32_t>{1000, 50000, 250000}
             : std::vector<uint32_t>{1000, 10000, 50000, 100000, 250000};
@@ -1163,7 +1274,7 @@ int main(int argc, char** argv) {
             const auto tbl = bench::SignalTable::make_synthetic(n, mappings.front(), 42ULL);
             run_lookup_and_pipelines_for_cell(
                 cfg, ctx, *out, tbl, 5000u, cfg.traffic_arg,
-                {"branch_heavy"}, main_pipes, samp, false, cfg.cold_cache
+                {"branch_heavy"}, branch_pipes, samp, false, cfg.cold_cache
             );
         }
     }
@@ -1204,18 +1315,263 @@ int main(int argc, char** argv) {
     }
 
     if (cfg.mode == "headroom") {
-        const std::vector<uint32_t> ns = {1000u, 2500u, 5000u, 10000u, 25000u, 50000u, 100000u, 250000u};
+        const std::vector<std::string> hpipes =
+            cfg.pipelines_arg.empty() ? all_core_and_rawpages_pipelines() : main_pipes;
         const std::vector<uint32_t> fs = {100u, 1000u, 5000u};
-        const uint32_t samp = cfg.quick ? 500u : cfg.tail_samples;
-        for (uint32_t f : fs) {
-            for (uint32_t n : ns) {
-                const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
-                run_lookup_and_pipelines_for_cell(
-                    cfg, ctx, *out, tbl, f, "periodic",
-                    {"hybrid_cycle"},
-                    main_pipes, samp, false, false
-                );
+        const uint32_t probe_samp = cfg.quick ? 200u : 1000u;
+        const uint32_t conf_samp  = cfg.quick ? 500u : cfg.tail_samples;
+        const double   budget_ns  = 10'000'000.0 * (cfg.headroom_pct / 100.0);
+        constexpr uint32_t kMaxN  = 5'000'000u;
+        constexpr uint64_t kTimeoutNs = 1'000'000ULL;
+
+        auto eval_headroom = [&](const std::string& pname, uint32_t n, uint32_t f, uint32_t samp, double& est_p99_ns) {
+            const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+            const auto rb  = build_rotating_batches(tbl, f, 16u, 42ULL + cfg.run_id);
+            const uint32_t ring = static_cast<uint32_t>(rb.ticks.size());
+            auto pipe = bench::make_pipeline_by_name(pname);
+            pipe->init_with_table(tbl);
+            pipe->process_batch(rb.prime);
+            ctx.last_signal_table_bytes = static_cast<uint32_t>(tbl.lookup_table_bytes());
+            record_footprint_once(ctx, *pipe);
+
+            bench::MeasureOptions opts{};
+            opts.warmup_iters      = std::min<uint32_t>(20u, samp / 10u + 1u);
+            opts.samples           = samp;
+            opts.allow_batching    = false;
+            opts.timer_overhead_ns = ctx.timer_overhead_ns;
+            opts.read_allocs       = &read_global_allocs;
+
+            // measure_workload only populates st.p99_ns when samples >= 10000;
+            // during fast probing (samp < 10000) compute quantile directly as well.
+            std::vector<double> raw;
+            raw.reserve(samp);
+            for (uint32_t w = 0; w < opts.warmup_iters; ++w) {
+                const auto& b = rb.ticks[w % ring];
+                pipe->process_batch(b);
+                const uint64_t now_ns = b.empty() ? 2'000'000'000ULL : (b.back().timestamp_ns + 500'000ULL);
+                pipe->run_fusion_tick(now_ns, kTimeoutNs);
             }
+            struct rusage ru_b{}, ru_a{};
+            getrusage(RUSAGE_SELF, &ru_b);
+            const uint64_t a0 = read_global_allocs();
+            for (uint32_t s = 0; s < samp; ++s) {
+                const auto& b = rb.ticks[s % ring];
+                const uint64_t now_ns = b.empty() ? 2'000'000'000ULL : (b.back().timestamp_ns + 500'000ULL);
+                const auto t0 = std::chrono::steady_clock::now();
+                pipe->process_batch(b);
+                pipe->run_fusion_tick(now_ns, kTimeoutNs);
+                bench::clobber_memory();
+                const auto t1 = std::chrono::steady_clock::now();
+                const double ns = static_cast<double>(
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count()
+                );
+                raw.push_back(std::max(0.0, ns - ctx.timer_overhead_ns));
+            }
+            const uint64_t a1 = read_global_allocs();
+            getrusage(RUSAGE_SELF, &ru_a);
+            g_sink_f = pipe->get_fused_value(n - 1);
+
+            std::vector<double> sorted = raw;
+            std::sort(sorted.begin(), sorted.end());
+            std::size_t q99_idx = static_cast<std::size_t>(0.99 * static_cast<double>(sorted.size()));
+            if (q99_idx >= sorted.size()) q99_idx = sorted.size() - 1;
+            est_p99_ns = sorted[q99_idx];
+
+            return std::make_pair(summarize_raw_samples(raw, a1 - a0, ru_b, ru_a), std::move(pipe));
+        };
+
+        for (uint32_t f : fs) {
+            std::vector<std::string> ordered = hpipes;
+            maybe_shuffle_pipelines(ordered, cfg.order_seed ? (cfg.order_seed + f) : 0ULL);
+            if (ctx.recorded_pipeline_order.empty()) ctx.recorded_pipeline_order = ordered;
+
+            for (const auto& pname : ordered) {
+                const std::vector<uint32_t> brackets = {
+                    50'000u, 100'000u, 150'000u, 200'000u, 250'000u,
+                    400'000u, 600'000u, 900'000u, 1'250'000u, 1'600'000u,
+                    2'000'000u, 2'600'000u, 3'400'000u, 4'200'000u, kMaxN
+                };
+                uint32_t lo_n = 10'000u;
+                uint32_t hi_n = kMaxN;
+                bool found_fail = false;
+                double dummy_p99 = 0.0;
+                for (uint32_t bn : brackets) {
+                    eval_headroom(pname, bn, f, probe_samp, dummy_p99);
+                    if (dummy_p99 <= budget_ns) {
+                        lo_n = bn;
+                    } else {
+                        hi_n = bn;
+                        found_fail = true;
+                        break;
+                    }
+                }
+                if (found_fail) {
+                    const uint32_t step_tol = (hi_n <= 300'000u) ? 5'000u : 25'000u;
+                    const uint32_t round_unit = (hi_n <= 300'000u) ? 5'000u : 25'000u;
+                    while (hi_n > lo_n + step_tol) {
+                        uint32_t mid = lo_n + (hi_n - lo_n) / 2u;
+                        mid = ((mid + round_unit / 2u) / round_unit) * round_unit;
+                        if (mid <= lo_n) mid = lo_n + step_tol;
+                        if (mid >= hi_n) break;
+                        eval_headroom(pname, mid, f, probe_samp, dummy_p99);
+                        if (dummy_p99 <= budget_ns) lo_n = mid;
+                        else hi_n = mid;
+                    }
+                } else {
+                    lo_n = kMaxN;
+                    hi_n = kMaxN;
+                }
+
+                // Final high-sample unbatched confirmation on boundary pair (lo_n, hi_n)
+                const uint32_t adj_step = (lo_n <= 300'000u) ? 5'000u : 25'000u;
+                auto [st_lo, pipe_lo] = eval_headroom(pname, lo_n, f, conf_samp, dummy_p99);
+                for (int tries = 0; tries < 2 && dummy_p99 > budget_ns && lo_n > adj_step; ++tries) {
+                    hi_n = lo_n;
+                    lo_n -= adj_step;
+                    std::tie(st_lo, pipe_lo) = eval_headroom(pname, lo_n, f, conf_samp, dummy_p99);
+                }
+                write_csv_row(
+                    *out, cfg.run_id, ctx.env_valid, pipe_lo->name(), pipe_lo->display_name(),
+                    "hybrid_cycle", "headroom_lo", bench::IdMappingMode::Dense, "periodic",
+                    lo_n, f, 1.0, 0, 0, false, st_lo, 0
+                );
+                if (hi_n != lo_n) {
+                    auto [st_hi, pipe_hi] = eval_headroom(pname, hi_n, f, conf_samp, dummy_p99);
+                    write_csv_row(
+                        *out, cfg.run_id, ctx.env_valid, pipe_hi->name(), pipe_hi->display_name(),
+                        "hybrid_cycle", "headroom_hi", bench::IdMappingMode::Dense, "periodic",
+                        hi_n, f, 1.0, 0, 0, false, st_hi, 0
+                    );
+                }
+            }
+        }
+    }
+
+    if (cfg.mode == "hybrid_breakdown") {
+        const uint32_t n = 250'000u;
+        const uint32_t f = 20'000u;
+        const uint32_t samp = cfg.quick ? 200u : 1000u;
+        const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+        const auto rb  = build_rotating_batches(tbl, f, 16u, 42ULL + cfg.run_id);
+        const uint32_t ring = static_cast<uint32_t>(rb.ticks.size());
+        constexpr uint64_t kTimeoutNs = 1'000'000ULL;
+        ctx.last_signal_table_bytes = static_cast<uint32_t>(tbl.lookup_table_bytes());
+
+        std::vector<std::string> ordered = cfg.pipelines_arg.empty() ? main_pipes : split_csv_arg(cfg.pipelines_arg);
+        maybe_shuffle_pipelines(ordered, cfg.order_seed ? (cfg.order_seed + n + f) : 0ULL);
+        if (ctx.recorded_pipeline_order.empty()) ctx.recorded_pipeline_order = ordered;
+
+        for (const auto& pname : ordered) {
+            // Standalone ingest, fusion, and hybrid via standard helper
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, f, "periodic",
+                {"ingest_only", "fusion_tick_only", "hybrid_cycle"},
+                {pname}, samp, false, false
+            );
+
+            // Split-timed stages INSIDE a single hybrid_cycle tick loop
+            auto pipe = bench::make_pipeline_by_name(pname);
+            pipe->init_with_table(tbl);
+            pipe->process_batch(rb.prime);
+            const double active_frac = compute_active_fraction(*pipe, n);
+
+            const uint32_t warmup = std::min<uint32_t>(20u, samp / 10u + 1u);
+            for (uint32_t w = 0; w < warmup; ++w) {
+                const auto& b = rb.ticks[w % ring];
+                pipe->process_batch(b);
+                const uint64_t now_ns = b.empty() ? 2'000'000'000ULL : (b.back().timestamp_ns + 500'000ULL);
+                pipe->run_fusion_tick(now_ns, kTimeoutNs);
+            }
+
+            std::vector<double> ingest_ns, fusion_ns, total_ns;
+            ingest_ns.reserve(samp);
+            fusion_ns.reserve(samp);
+            total_ns.reserve(samp);
+
+            struct rusage ru_b{}, ru_a{};
+            getrusage(RUSAGE_SELF, &ru_b);
+            const uint64_t a0 = read_global_allocs();
+            for (uint32_t s = 0; s < samp; ++s) {
+                const auto& b = rb.ticks[s % ring];
+                const uint64_t now_ns = b.empty() ? 2'000'000'000ULL : (b.back().timestamp_ns + 500'000ULL);
+                const auto t0 = std::chrono::steady_clock::now();
+                pipe->process_batch(b);
+                bench::clobber_memory();
+                const auto t1 = std::chrono::steady_clock::now();
+                pipe->run_fusion_tick(now_ns, kTimeoutNs);
+                bench::clobber_memory();
+                const auto t2 = std::chrono::steady_clock::now();
+
+                const double d_in  = static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+                const double d_fu  = static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count());
+                const double d_tot = static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t0).count());
+                ingest_ns.push_back(std::max(0.0, d_in - ctx.timer_overhead_ns));
+                fusion_ns.push_back(std::max(0.0, d_fu - ctx.timer_overhead_ns));
+                total_ns.push_back(std::max(0.0, d_tot - 2.0 * ctx.timer_overhead_ns));
+            }
+            const uint64_t a1 = read_global_allocs();
+            getrusage(RUSAGE_SELF, &ru_a);
+            g_sink_f = pipe->get_fused_value(n - 1);
+
+            const uint64_t allocs = a1 - a0;
+            write_csv_row(
+                *out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                "hybrid_cycle", "hybrid_ingest", tbl.mode(), "periodic",
+                n, f, active_frac, 0, 0, false,
+                summarize_raw_samples(ingest_ns, allocs, ru_b, ru_a), 0
+            );
+            write_csv_row(
+                *out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                "hybrid_cycle", "hybrid_fusion", tbl.mode(), "periodic",
+                n, f, active_frac, 0, 0, false,
+                summarize_raw_samples(fusion_ns, allocs, ru_b, ru_a), 0
+            );
+            write_csv_row(
+                *out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                "hybrid_cycle", "hybrid_total", tbl.mode(), "periodic",
+                n, f, active_frac, 0, 0, false,
+                summarize_raw_samples(total_ns, allocs, ru_b, ru_a), 0
+            );
+        }
+    }
+
+    if (cfg.mode == "heap_bimodality") {
+        const uint32_t n = 250'000u;
+        const uint32_t f = 1'000u;
+        const uint32_t samp = cfg.quick ? 200u : 2000u;
+        const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+        const std::vector<std::string> hpipes =
+            cfg.pipelines_arg.empty() ? std::vector<std::string>{"OOP_Polymorphic", "OOP_Encapsulated"} : main_pipes;
+
+        std::vector<std::string> states;
+        if (cfg.heap_state == "aged") states = {"aged"};
+        else if (cfg.heap_state == "both") states = {"fresh", "aged"};
+        else states = {"fresh"};
+
+        for (const auto& state : states) {
+            std::unique_ptr<AgedHeapGuard> guard;
+            if (state == "aged") {
+                guard = std::make_unique<AgedHeapGuard>(0xA9E0FACE1234ULL + cfg.run_id);
+            }
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, f, "periodic_" + state,
+                {"fusion_tick_only"}, hpipes, samp, false, false
+            );
+        }
+    }
+
+    if (cfg.mode == "vehicle_scale") {
+        const std::vector<std::string> vpipes =
+            cfg.pipelines_arg.empty() ? all_core_and_rawpages_pipelines() : main_pipes;
+        const std::vector<uint32_t> ns = {100u, 1000u, 10000u};
+        const uint32_t samp = cfg.quick ? 500u : cfg.tail_samples;
+        for (uint32_t n : ns) {
+            const auto tbl = bench::SignalTable::make_synthetic(n, bench::IdMappingMode::Dense, 42ULL);
+            run_lookup_and_pipelines_for_cell(
+                cfg, ctx, *out, tbl, 0u, "natural",
+                {"ingest_only", "fusion_tick_only", "hybrid_cycle", "branch_heavy"},
+                vpipes, samp, false, false
+            );
         }
     }
 
@@ -1239,7 +1595,7 @@ int main(int argc, char** argv) {
         run_lookup_and_pipelines_for_cell(
             cfg, ctx, *out, tbl, 20'000u, "periodic",
             {"fusion_tick_only", "branch_heavy"},
-            {"OOP_Encapsulated", "Manual_SoA_HotCold", "ECS_EnTT"},
+            all_core_and_rawpages_pipelines(),
             samp, false, cfg.cold_cache
         );
     }

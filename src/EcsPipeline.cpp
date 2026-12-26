@@ -131,9 +131,23 @@ public:
     }
 
     void run_branch_heavy_tick(uint64_t now_ns) override {
-        auto& pool = registry_.storage<HotSensorRecord>();
-        for (auto& hot : pool) {
-            compute_branch_heavy_step(hot, now_ns);
+        auto& pool = *hot_pool_;
+        if constexpr (FusionIter == EcsFusionIter::RawPages) {
+            constexpr std::size_t kPageSize = entt::component_traits<HotSensorRecord>::page_size;
+            std::size_t remaining = pool.size();
+            HotSensorRecord* const* pages = pool.raw();
+            for (std::size_t p = 0; remaining > 0; ++p) {
+                const std::size_t chunk = remaining < kPageSize ? remaining : kPageSize;
+                HotSensorRecord* ptr = pages[p];
+                for (std::size_t i = 0; i < chunk; ++i) {
+                    compute_branch_heavy_step(ptr[i], now_ns);
+                }
+                remaining -= chunk;
+            }
+        } else {
+            for (auto& hot : pool) {
+                compute_branch_heavy_step(hot, now_ns);
+            }
         }
     }
 
