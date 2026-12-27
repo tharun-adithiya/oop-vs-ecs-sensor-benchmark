@@ -39,9 +39,10 @@ build*/
 .synctex.gz
 manuscript_final.pdf
 /fig*.pdf
-#keep recorded results even though CSVs are ignored elsewhere
+#keep recorded results even though CSVs and pngs are ignored elsewhere
 !results_baseline/*.csv
 !results_baseline/*.csv
+!figures/*.png
 
 #Ignore claude files
 .claude/
