@@ -1,0 +1,3 @@
+run_id,env_valid,pipeline,display_name,workload,stage,mapping_mode,traffic_mode,num_sensors,frames_per_tick,implied_channel_hz,active_fraction,density_pct,churn_pct,samples,batched,batch_k,cold_cache,p50_ns,iqr_ns,p99_ns,p999_ns,jitter_ns,steady_allocs,nivcsw,majflt,noisy_flag,checksum
+9,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),fusion_tick_only,fusion,dense_id,periodic_aged,250000,1000,0.4000,1.0000,0,0,2000,0,1,0,797468.00,198959.00,NA,NA,NA,0,13,0,0,0
+9,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),fusion_tick_only,fusion,dense_id,periodic_aged,250000,1000,0.4000,1.0000,0,0,2000,0,1,0,1505536.00,441141.00,NA,NA,NA,0,25,0,0,0

@@ -80,15 +80,24 @@ Measured over `10` launches × `10,000` unbatched samples (`results_hardened/hea
 
 ---
 
-## 4. `OOP_Polymorphic` `N=250k` Fusion Bimodality & Per-Launch Medians
+## 4. `OOP_Polymorphic` `N=250k` Fusion Bimodality, Heap-State Factor & Why Fast Mode Beats `OOP_Encapsulated`
 
 In `results_hardened/tail_all_launches.csv` (`N=250k, F=1,000, fusion_tick_only`), per-launch medians (µs) are:
 - **`Manual_SoA_HotCold`**: `167.2, 170.6, 168.4, 179.2, 177.0, 170.9, 170.7, 179.7, 169.7, 182.0` (unimodal, `167–182 µs`)
 - **`ECS_EnTT`**: `284.8, 287.6, 285.3, 286.1, 289.8, 287.8, 288.2, 289.0, 287.8, 298.7` (unimodal, `285–299 µs`)
-- **`OOP_Encapsulated`**: `893.9, 909.2, 920.7, 921.9, 889.8, 974.8, 946.7, 1013.4, 956.3, 944.5` (unimodal, `890–1013 µs`)
-- **`OOP_Polymorphic`**: **`566.5, 581.9, 584.2, 593.7, 995.2, 1062.0, 1099.0, 1166.4, 1202.7, 1206.9`** (**bimodal**: 4 fast launches at `567–594 µs`, 6 slow launches at `995–1,207 µs`)
+- **`OOP_Encapsulated`**: `893.9, 909.2, 920.7, 921.9, 889.8, 974.8, 946.7, 1013.4, 956.3, 944.5` (unimodal, `890–1,013 µs`, median `933.2 µs`)
+- **`OOP_Polymorphic`**: **`566.5, 581.9, 584.2, 593.7`** (4 fast launches, fast-mode median **`583.1 µs`**) vs **`995.2, 1062.0, 1099.0, 1166.4, 1202.7, 1206.9`** (6 slow launches, slow-mode median **`1,132.7 µs`**; **slow/fast ratio `1.94×`**). The same split appears in `hybrid_breakdown_all_launches.csv` (`N=250k, F=20k`, standalone fusion): `4/10` fast (`616.9–657.8 µs`, median **`640.3 µs`**) vs `6/10` slow (`1,208.2–1,295.2 µs`, median **`1,253.2 µs`**; **slow/fast `1.96×`**).
 
-**Root cause (verified via `perf stat`):** In isolated `--single` runs (including the compiler-sensitivity run at `593.1 µs`), `std::make_unique<ConcreteCanSensorNode>` allocates 250,000 nodes consecutively into a fresh glibc arena (`L2_miss ~108M`, `DRAM ~5M`, `dTLB ~21.8M`). In multi-cell runs (`tail` / `regime`), prior `SignalTable`/`ColdMetadata` allocations and frees fragment `ptmalloc` bins across randomized `--order-seed` execution orders (`poly_pos` varies `0..3`), scattering the 250,000 heap nodes across non-contiguous pages: `dTLB-load-misses` jumps **4.7×** (`21.8M -> 101.7M`), `L2_demand_dc_misses` jumps **9.3×** (`108M -> 1,000M–1,260M`), and `DRAM` fills jump **20×** (`5M -> 105M–127M`).
+**Why fast-mode `OOP_Polymorphic` (`583–612 µs`) beats `OOP_Encapsulated` (`933–1,346 µs`):**
+1. Disassembly (`objdump -dC`) confirms GCC devirtualizes `ConcreteCanSensorNode::on_fusion_tick` (`final`), so there is no indirect call penalty (`17.00` vs `16.00` insns/elem from dereferencing `nodes_[i]`).
+2. `OopPolymorphicPipeline::init_with_table` allocates `0x118 = 280 B` nodes (`8 B vptr + 8 B ids + 32 B hot_ @ +0x10 + 232 B cold`). On a freshly zeroed glibc `ptmalloc` arena, sequential `malloc(280)` chunks advance by **`288 B` (`288 mod 64 = 32 B`)**, placing `hot_` cleanly at `[0..32)` or `[32..64)` mod `64` with **zero cache-line straddling** (`1.000` line/node + `0.125` line/`unique_ptr` vector = **`1.125` lines/visit** predicted vs **`1.126` `L1d` misses/visit** measured in `pmu_roi.csv`).
+3. By contrast, `OOP_Encapsulated`'s contiguous `SensorObject` (`272 B`, `272 mod 64 = 16 B`, `hot` at `+8`) straddles a 64 B line on **50% of objects** (**`1.500`** predicted, **`1.502` measured `L1d/visit`**, `0.957` `L2/visit` vs Poly's `0.374`, `0.1225` `DRAM/visit` vs Poly's `0.0155` — `7.9×` more DRAM fills), cutting `Encap` `IPC` to `0.619` vs fast-mode `Poly` `1.397`.
+
+**Pipeline order & deliberate `--heap-state` (`fresh` vs `aged`) factor:**
+- Across `tail` and `hybrid_breakdown`, pipeline position within the `N=250k` cell (`poly_pos 0..3`) does not uniquely determine mode (`tail` `pos=0` hit fast in runs `4, 5` and slow in run `8`; `pos=3` hit fast in run `10` and slow in runs `2, 3, 6`; `hybrid_breakdown` constructing a fresh second `OOP_Polymorphic` instance after freeing the first landed fast `777–950 µs` on all `10/10` launches). Mode depends on whether prior `SignalTable`/`RotatingBatches`/`ingest` frees coalesce cleanly in `ptmalloc` or fragment its bins.
+- Controlling heap state directly with `AgedHeapGuard` (`240k` mixed `32–1984 B` allocations with `40k` scattered retained anchors):
+  - **ROI PMU (`pmu_roi.csv`, isolated single-pipeline arena):** `OOP_Polymorphic` jumps **`2.31×`** from `fresh` (`612.1 µs`, `6.12%` budget, `IPC 1.397`) to `aged` (`1,412.8 µs`, `14.13%` budget, `IPC 0.617`), driven by **`2.28×` more `dTLB` misses** (`0.0721 -> 0.1644/visit`), **`2.50×` more `L2` demand misses** (`0.374 -> 0.935/visit`), and **`6.69×` more `DRAM` fills** (`0.0155 -> 0.1037/visit`), while contiguous `OOP_Encapsulated` keeps identical `dTLB` misses (`0.0663 == 0.0663`).
+  - **Multi-pipeline `heap_bimodality_summary.csv` (`10` launches, `N=250k, F=1,000`):** after prior `Lookup_Only` + `RotatingBatches` + `OOP_Encapsulated` allocations inside the same binary, even `periodic_fresh` lands in the fragmented regime (`median 1,256.8 µs`, `range 1,202–1,340 µs`), worsening slightly under `periodic_aged` (`median 1,306.9 µs`, `max 1,548.9 µs`, `1.40×` slower than `OOP_Encapsulated` at `930.6 µs`).
 
 ---
 
