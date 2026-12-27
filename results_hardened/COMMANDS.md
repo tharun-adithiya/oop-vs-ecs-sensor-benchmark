@@ -24,14 +24,17 @@ ctest --test-dir build-clang -L correctness --output-on-failure
 ~/bench-venv/bin/python scripts/verify_legacy_regression.py --out results_hardened/legacy_regression.csv
 
 # 4. 10-launch hardened sweeps
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode branch    --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode regime    --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode tail      --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode cold      --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode churn     --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode churn_low --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode bridge    --launches 10 --out-dir results_hardened
-~/bench-venv/bin/python scripts/run_hardened_bench.py --mode headroom  --launches 10 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode branch --appendix-stress --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode regime           --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode tail             --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode cold             --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode churn            --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode churn_low        --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode bridge           --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode headroom         --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode hybrid_breakdown --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode heap_bimodality  --launches 10 --core 3 --sibling 9 --out-dir results_hardened
+~/bench-venv/bin/python scripts/run_hardened_bench.py --mode vehicle_scale    --launches 10 --core 3 --sibling 9 --out-dir results_hardened
 
 # 5. In-process ROI PMU counters (perf_event_open around timed loop only, including N=2M appendix)
 taskset -c 3 ./build/sensor_bench --mode pmu_roi --appendix-stress --out results_hardened/pmu_roi.csv
