@@ -13,7 +13,7 @@ All measurements below are backed by CSVs in `results_hardened/` (`env_valid=VAL
 | **Random-ID ingestion is `~2×` slower in EnTT even at `N=10`** | **Survived (proven architectural, not codegen)** | `pmu_roi.csv` (`N=250k, F=5000`) shows `ECS_EnTT` (`187.02 µs`, `1.87%` budget) is `2.25×` slower than `Manual_SoA_HotCold` (`83.17 µs`, `0.83%`) due to `1.22×` instructions/frame (`77.18` vs `63.18`) and `0.54×` IPC (`0.439` vs `0.813`); `6.384` L1d / `5.646` L2 misses/frame vs `3.907` / `3.358`. |
 | **EnTT beats OOP in `hybrid_cycle` only around `N = 100k–250k`** | **Changed (artifact of `F=20,000`)** | `bridge_summary.csv` confirms that at `F=20,000`, `ECS_EnTT` only flips `OOP_Encapsulated` at `N=250k` (`1,062.16 µs` vs `2,295.07 µs`). However, at realistic single-bus `F=50–250` (`regime_summary.csv`), crossover drops 20–50× earlier to **`N = 5,000`** (`1.26×` at `F=50`, `1.14×` at `F=250`), and at `F=1,000` to **`N = 50,000`** (`1.17×`). |
 | **ECS degrades much faster than OOP under component churn** | **Changed (needs toggle vs consume split)** | In realistic low-churn (`D<=5%, C<=5%`, `churn_low_summary.csv`), tag-churn `ECS_EnTT` toggle (`50.71 µs` at `N=250k, D=5%, C=5%`) is `13.5×` slower than `Manual_SoA_HotCold` (`3.75 µs`), **but** `ECS_EnTT_OwningGroup` consume (`6.24 µs`) and `Manual_SoA_IndexList` (`11.12 µs`) beat full-scan `Manual_SoA_HotCold` (`289.79 µs`) by `26×–46×`. |
-| **"Layouts converge while cache-resident" in `branch_heavy`** | **Changed (partially retired)** | Layouts do **not** converge at L3-resident `N=10k–100k`: `Manual_SoA_HotCold` leads `OOP_Encapsulated` by `1.18×–1.19×` (`71.5 vs 84.9 µs` at `10k`; `602.4 vs 719.5 µs` at `100k`, `branch_summary.csv`), expanding to `1.56×–1.78×` at `N=250k` (`1,406–1,407 µs` vs `2,195–2,508 µs`) and `4.64×` at `N=2M` (`10.80 ms` vs `38.90 ms` in `pmu_roi.csv`, `3.60×` in `pmu_roi.csv` warm fusion `OOP_Encap / Manual_SoA = 4.64×`). |
+| **"Layouts converge while cache-resident" in `branch_heavy`** | **Changed (partially retired)** | Layouts do **not** converge at L3-resident `N=10k–100k`: `Manual_SoA_HotCold` and `ECS_EnTT_RawPages` lead `OOP_Encapsulated` by `1.18×–1.20×` (`71.5 / 71.1 vs 85.6 µs` at `10k`; `606.4 / 608.7 vs 723.9 µs` at `100k`, `branch_summary.csv`), expanding to `1.76×–1.77×` at `N=250k` (`1,415.6 / 1,428.4 µs` vs `2,508.4 µs`) and `3.60×–4.55×` at `N=2M` (`10.91 / 8.65 ms` vs `39.34 ms`, and `4.64×` on warm `pmu_roi.csv` `250k` fusion / `4.75×` on `2M` `branch` `RawPages`). |
 | **3.8× `OOP_Encapsulated` fusion `p99/p50` tail-latency ratio** | **Retired (not reproduced)** | With `>= 10,000` unbatched samples (`tail_summary.csv`), `OOP_Encapsulated` fusion `p99/p50` is `1.30×` at `N=10k` and `1.40×` at `N=250k` (`Manual_SoA_HotCold`: `1.47×` at `10k`, `1.15×` at `250k`; `ECS_EnTT`: `1.32×` at `10k`, `1.09×` at `250k`). |
 
 ---
@@ -170,16 +170,18 @@ The **scan average** is the figure comparable to the PMU `L1d_miss / visit` coun
 
 ## 6. Branch-Heavy Latency & Miss Rates (`branch_summary.csv` & `pmu_roi.csv`)
 
-`N=2M` is run **only** as an appendix stress case in `pmu_roi.csv`; main sweeps stay at `N <= 250,000`:
+10-launch median `p50` latencies (`µs` and `%` of 10 ms tick budget) from `branch_summary.csv` (`F = 5,000` for `N <= 250k`; `F = 20,000` for `N = 2M` appendix), paired with ROI `branch-miss %` from `pmu_roi.csv` (`F = 5,000` across all `N` including `2M`):
 
-| `N` | `Manual_SoA_HotCold` (µs / br-miss%) | `ECS_EnTT` (µs / br-miss%) | `OOP_Encapsulated` (µs / br-miss%) | `OOP_Polymorphic` (µs / br-miss%) |
-|---:|---:|---:|---:|---:|
-| `1,000` | `4.88` (`0.05%`) / `7.51%` | `6.67` (`0.07%`) / `6.23%` | `5.01` (`0.05%`) / `7.52%` | `5.55` (`0.06%`) / `7.47%` |
-| `10,000` | `71.48` (`0.71%`) / `11.18%` | `91.28` (`0.91%`) / `8.92%` | `84.86` (`0.85%`) / `11.21%` | `80.88` (`0.81%`) / `11.16%` |
-| `50,000` | `320.40` (`3.20%`) / `8.81%` | `412.56` (`4.13%`) / `7.17%` | `378.07` (`3.78%`) / `8.84%` | `379.77` (`3.80%`) / `8.83%` |
-| `100,000` | `602.39` (`6.02%`) | `775.51` (`7.76%`) | `719.50` (`7.20%`) | `716.17` (`7.16%`) |
-| `250,000` | `1,405.98` (`14.06%`) / `7.06%` | `1,819.52` (`18.20%`) / `5.72%` | `2,508.43` (`25.08%`) / `7.06%` | `2,277.37` (`22.77%`) / `7.06%` |
-| `2,000,000` *(appx)* | `10,801.68` (`108.0%`) / `6.40%` | `10,169.36` (`101.7%`) / `3.86%` | `38,899.85` (`389.0%`) / `6.40%` | *(not run at 2M)* |
+| `N` | `Manual_SoA_HotCold` (µs / br-miss%) | ECS (page-wise `RawPages`) (µs / br-miss%) | `ECS_EnTT` (`range-for`) (µs / br-miss%) | `OOP_Encapsulated` (µs / br-miss%) | `OOP_Polymorphic` (µs / br-miss%) |
+|---:|---:|---:|---:|---:|---:|
+| `1,000` | `4.90` (`0.05%`) / `7.55%` | `4.83` (`0.05%`) / `7.52%` | `6.69` (`0.07%`) / `6.26%` | `5.05` (`0.05%`) / `7.49%` | `5.57` (`0.06%`) / `7.48%` |
+| `10,000` | `71.52` (`0.72%`) / `11.29%` | `71.06` (`0.71%`) / `11.16%` | `91.06` (`0.91%`) / `9.00%` | `85.60` (`0.86%`) / `11.21%` | `81.02` (`0.81%`) / `11.18%` |
+| `50,000` | `321.95` (`3.22%`) / `8.82%` | `322.44` (`3.22%`) / `8.88%` | `411.55` (`4.12%`) / `7.24%` | `380.19` (`3.80%`) / `8.83%` | `380.64` (`3.81%`) / `8.83%` |
+| `100,000` | `606.41` (`6.06%`) | `608.74` (`6.09%`) | `776.00` (`7.76%`) | `723.94` (`7.24%`) | `722.98` (`7.23%`) |
+| `250,000` | `1,415.62` (`14.16%`) / `7.08%` | `1,428.45` (`14.28%`) / `7.08%` | `1,818.70` (`18.19%`) / `5.74%` | `2,508.36` (`25.08%`) / `7.07%` | `1,878.32` (`18.78%`) / `7.07%` |
+| `2,000,000` *(appx)* | `10,913.50` (`109.1%`) / `6.41%` | **`8,648.94` (`86.5%`)** / `5.31%` | `10,250.16` (`102.5%`) / `3.87%` | `39,341.88` (`393.4%`) / `6.41%` | `24,974.34` (`249.7%`) / `6.41%` |
+
+*(Note: page-wise `ECS_EnTT_RawPages` matches `Manual_SoA_HotCold` within `< 1%` across `1k–250k` by eliminating EnTT's `storage_iterator` overhead (`32.28–33.28` vs `43.95–44.28` insns/elem), and reaches `8,323.7 µs` in `pmu_roi.csv` / `8,648.9 µs` in `branch_summary.csv` at `N=2M` where `F=5k–20k` stale branch saturation allows `RawPages` to retire only `21.21` insns/elem vs `Manual_SoA_HotCold`'s `32.26`.)*
 
 ---
 
