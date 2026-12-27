@@ -59,24 +59,29 @@ Per-launch medians (`hybrid_breakdown_all_launches.csv`, runs `1..10`, `µs`):
 
 ---
 
-## 3. Capacity Headroom (`p99 <= 10%` of 10 ms Tick Budget = `1,000 µs`)
+## 3. Capacity Headroom (`p99 <= --headroom-pct`% of 10 ms Tick Budget; Default `10% = 1,000 µs`)
 
-Measured over `10` launches × `10,000` unbatched samples (`results_hardened/headroom_summary.csv`, `hybrid_cycle`):
+Bracket-and-bisect search (`5,000`-channel resolution for `<= 300k`, `25,000` above `300k`; threshold configurable via `--headroom-pct`) confirmed with `10` launches × `10,000` unbatched samples per boundary point (`results_hardened/headroom_all_launches.csv` & `results_hardened/headroom_summary.csv`, `hybrid_cycle`):
 
-| `F` | Pipeline | Largest Valid `N` | `p50` (µs / % budget) | `p99` (µs / % budget) | Next `N` Failing `<= 1,000 µs` |
+| `F` | Pipeline | Median Max Valid `N` (`[min–max]` across 10 launches) | `p50` at `lo_N` (µs / % budget) | `p99` at `lo_N` (µs / % budget) | Median Failing `hi_N` & `p99` (µs / % budget) |
 |---:|---|---:|---:|---:|---|
-| `100` | `OOP_Polymorphic` | `100,000` | `206.7` (`2.07%`) | `240.9` (`2.41%`) | `250k`: `p99 = 1,648.4 µs` (`16.48%`) |
-| `100` | `OOP_Encapsulated` | `100,000` | `183.2` (`1.83%`) | `221.3` (`2.21%`) | `250k`: `p99 = 1,452.0 µs` (`14.52%`) |
-| `100` | `Manual_SoA_HotCold` | **`250,000+`** | `178.5` (`1.79%`) | `196.8` (`1.97%`) | *(within budget at 250k)* |
-| `100` | `ECS_EnTT` | **`250,000+`** | `297.9` (`2.98%`) | `329.5` (`3.30%`) | *(within budget at 250k)* |
-| `1,000` | `OOP_Polymorphic` | `100,000` | `257.9` (`2.58%`) | `313.0` (`3.13%`) | `250k`: `p99 = 1,889.5 µs` (`18.90%`) |
-| `1,000` | `OOP_Encapsulated` | `100,000` | `208.6` (`2.09%`) | `267.0` (`2.67%`) | `250k`: `p99 = 1,608.1 µs` (`16.08%`) |
-| `1,000` | `Manual_SoA_HotCold` | **`250,000+`** | `195.3` (`1.95%`) | `217.5` (`2.18%`) | *(within budget at 250k)* |
-| `1,000` | `ECS_EnTT` | **`250,000+`** | `339.1` (`3.39%`) | `386.6` (`3.87%`) | *(within budget at 250k)* |
-| `5,000` | `OOP_Polymorphic` | `100,000` | `339.4` (`3.39%`) | `428.2` (`4.28%`) | `250k`: `p99 = 2,368.8 µs` (`23.69%`) |
-| `5,000` | `OOP_Encapsulated` | `100,000` | `287.5` (`2.87%`) | `407.1` (`4.07%`) | `250k`: `p99 = 2,344.5 µs` (`23.44%`) |
-| `5,000` | `Manual_SoA_HotCold` | **`250,000+`** | `270.4` (`2.70%`) | `322.0` (`3.22%`) | *(within budget at 250k)* |
-| `5,000` | `ECS_EnTT` | **`250,000+`** | `499.2` (`4.99%`) | `722.0` (`7.22%`) | *(within budget at 250k)* |
+| `100` | `OOP_Polymorphic` | `195,000` (`[170k–250k]`) | `468.6` (`4.69%`) | `695.7` (`6.96%`) | `200,000`: `p99 = 643.1 µs` *(bimodal flip)* |
+| `100` | `OOP_Encapsulated` | `205,000` (`[180k–220k]`) | `532.6` (`5.33%`) | `955.7` (`9.56%`) | `210,000`: `p99 = 1,032.9 µs` (`10.33%`) |
+| `100` | `ECS_EnTT` | `637,500` (`[475k–675k]`) | `785.3` (`7.85%`) | `959.9` (`9.60%`) | `662,500`: `p99 = 1,015.9 µs` (`10.16%`) |
+| `100` | `ECS_EnTT_RawPages` | `712,500` (`[575k–825k]`) | `644.5` (`6.45%`) | `949.1` (`9.49%`) | `737,500`: `p99 = 1,011.1 µs` (`10.11%`) |
+| `100` | `Manual_SoA_HotCold` | **`750,000`** (`[575k–800k]`) | `668.8` (`6.69%`) | `940.0` (`9.40%`) | `775,000`: `p99 = 1,021.7 µs` (`10.22%`) |
+| `1,000` | `OOP_Polymorphic` | `190,000` (`[145k–235k]`) | `571.0` (`5.71%`) | `938.0` (`9.38%`) | `195,000`: `p99 = 667.6 µs` *(bimodal flip)* |
+| `1,000` | `OOP_Encapsulated` | `195,000` (`[165k–205k]`) | `558.7` (`5.59%`) | `970.0` (`9.70%`) | `200,000`: `p99 = 1,023.6 µs` (`10.24%`) |
+| `1,000` | `ECS_EnTT` | `550,000` (`[450k–625k]`) | `770.9` (`7.71%`) | `950.1` (`9.50%`) | `575,000`: `p99 = 1,012.4 µs` (`10.12%`) |
+| `1,000` | `ECS_EnTT_RawPages` | `637,500` (`[575k–725k]`) | `656.0` (`6.56%`) | `947.7` (`9.48%`) | `662,500`: `p99 = 1,019.3 µs` (`10.19%`) |
+| `1,000` | `Manual_SoA_HotCold` | **`700,000`** (`[600k–775k]`) | `636.3` (`6.36%`) | `934.5` (`9.35%`) | `725,000`: `p99 = 1,017.4 µs` (`10.17%`) |
+| `5,000` | `OOP_Polymorphic` | `157,500` (`[135k–210k]`) | `537.8` (`5.38%`) | `782.4` (`7.82%`) | `162,500`: `p99 = 1,057.5 µs` (`10.58%`) |
+| `5,000` | `OOP_Encapsulated` | `167,500` (`[135k–185k]`) | `559.8` (`5.60%`) | `985.6` (`9.86%`) | `172,500`: `p99 = 1,032.7 µs` (`10.33%`) |
+| `5,000` | `ECS_EnTT` | `325,000` (`[235k–400k]`) | `681.7` (`6.82%`) | `890.9` (`8.91%`) | `350,000`: `p99 = 996.8 µs` (`9.97%`) |
+| `5,000` | `ECS_EnTT_RawPages` | `400,000` (`[350k–475k]`) | `691.8` (`6.92%`) | `931.0` (`9.31%`) | `425,000`: `p99 = 1,029.7 µs` (`10.30%`) |
+| `5,000` | `Manual_SoA_HotCold` | **`550,000`** (`[475k–625k]`) | `739.3` (`7.39%`) | `967.0` (`9.67%`) | `575,000`: `p99 = 1,020.1 µs` (`10.20%`) |
+
+- **Key scaling insight:** Contiguous `OOP_Encapsulated` (`272 B/ch`) hits the `1,000 µs` (`10%`) p99 wall right around **`N = 167.5k–205k`** (`45.6–55.8 MB`, overflowing the 32 MiB Zen 3 L3 cache). Splitting hot fields into `32 B` dense arrays extends capacity headroom by **`2.0×–3.3×`** for `ECS_EnTT` (`325k–637.5k`), **`2.4×–3.6×`** for page-wise `ECS_EnTT_RawPages` (`400k–712.5k`), and **`3.3×–3.7×`** for `Manual_SoA_HotCold` (`550k–750k`). On `OOP_Polymorphic`, re-allocation at each bisection step occasionally lands on a freshly coalesced glibc arena, making `hi_N` faster than `lo_N` in launches where `lo_N` had fragmented allocation and `hi_N` coalesced (`F=100` / `F=1,000`).
 
 ---
 
