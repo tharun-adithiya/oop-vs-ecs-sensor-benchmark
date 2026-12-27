@@ -131,6 +131,11 @@ Measured with in-process `perf_event_open` around **only** the timed loop (`N=25
 | `fusion` (warm, appx) | `2M` | `OOP_Polymorphic` | `28,786.59` (`287.9%`) | `17.00` | `0.251` | `1.625` | `1.497` | `0.006` | `0.072` | `0.005%` |
 | `fusion` (warm, appx) | `2M` | `OOP_Encapsulated` | `26,554.17` (`265.5%`) | `16.00` | `0.257` | `1.503` | `1.508` | `0.199` | `0.066` | `0.005%` |
 
+**Ingest instruction parity (`63.18 insns/frame`) & `ECS_EnTT` ingest misses (verified via `objdump -dC build/libsensor_core.a`):**
+- `OOP_Polymorphic::process_batch`, `OOP_Encapsulated::process_batch`, and `Manual_SoA_HotCold::process_batch` measure identical **`63.18 insns/frame`** (`N=250,000, F=5,000`, `10M` frames: `631,831,442`, `631,831,252`, and `631,829,205` raw instructions) while exhibiting distinct per-pipeline `cycles`, `L1d`, `L2`, `DRAM`, and `dTLB` counts across separate ROI runs (`run_case` instantiates each pipeline independently with reset/enabled hardware PMU groups).
+- Disassembly confirms why the instruction count is identical: GCC 15.2.0 devirtualizes `ConcreteCanSensorNode::on_sample` (`final` class in anonymous namespace) and emits **3 instructions** for element addressing in all three loops (`OOP_Polymorphic`: `mov 0x4(%rax),%edx; mov 0x8(%rdi),%rax; mov (%rax,%rdx,8),%rax`; `OOP_Encapsulated`: `mov 0x4(%rax),%eax; imul $0x110,%rax,%rax; add 0x8(%rdi),%rax`; `Manual_SoA_HotCold`: `mov 0x4(%rax),%eax; shl $0x5,%rax; add 0x8(%rdi),%rax`), with bit-identical hash lookup and `compute_sensor_step` instructions around them. Latency divergence on ingest (`83.17` vs `101.35` vs `144.37 µs`) comes from IPC (`0.813` vs `0.637` vs `0.451`), driven by cache/TLB misses.
+- **`ECS_EnTT` ingest miss penalty (`N=250k, F=5,000`):** Warm `ECS_EnTT` incurs **`6.384` `L1d` load misses/frame** and **`5.646` `L2` demand misses/frame** (vs `3.907` / `3.358` for `Manual_SoA_HotCold` — `+2.48` `L1d` and `+2.29` `L2` misses/frame from sparse-set indirection + packed page lookup), and under `64 MiB` cold-cache flush incurs **`6.425` `L1d` / `5.726` `L2` / `4.829` `DRAM` fills/frame** (`1,144.73 µs` vs `499.47 µs`).
+
 **Cache lines per visit, predicted vs measured** (`fusion`, warm, `N=250k`; derivation in `tests/layout_report.cpp`):
 
 - **Distinct lines touched per visit** is the number of different 64 B lines that one visit's 32 B hot record overlaps, averaged over all visits.
@@ -143,7 +148,7 @@ The **scan average** is the figure comparable to the PMU `L1d_miss / visit` coun
 | `Manual_SoA_HotCold` | 1.0 or 1.5 (by base address) | 0.5 | `0.500` |
 | `ECS_EnTT` | 1.0 or 1.5 (by base address) | 0.5 | `0.501` |
 | ECS (tuned, page-wise) | 1.0 or 1.5 (by base address) | 0.5 | `0.502` |
-| `OOP_Encapsulated` | 1.5 | 1.5 | `1.501` |
+| `OOP_Encapsulated` | 1.5 | 1.5 | `1.502` |
 
 - **Why `ECS_EnTT` `fusion` is `1.69×` slower than `Manual_SoA_HotCold` at `N=250k`:** Both touch `0.500–0.501` cache lines/visit, but EnTT's `storage_iterator::operator[]` executes 7 extra instructions per element (`dec rdx; mov; shr 0xa; and 0x3ff; shl 5; mov (%rcx,%rdi,8); add`, `23.00` vs `16.00` insns/elem). Iterating `pool.raw()` per 1,024-entity page (ECS (tuned, page-wise)) drops instructions to `16.01`/elem and closes latency to **`175.94 µs` (`1.03×`)**. The gap comes from EnTT's paged iterator (about 7 extra instructions per element) and closes to about 1.03× with page-wise iteration, which has the same memory traffic.
 
