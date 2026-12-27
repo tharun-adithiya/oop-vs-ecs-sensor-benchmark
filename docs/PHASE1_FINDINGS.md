@@ -8,9 +8,9 @@ All measurements below are backed by CSVs in `results_hardened/` (`env_valid=VAL
 
 | Original Claim | Status | Hardened Finding & Supporting CSV |
 |---|---|---|
-| **Manual hot/cold SoA (`Manual_SoA_HotCold`) is fastest throughout** | **Survived (strengthened)** | Wins **50/50** `(N, F)` cells in `regime_summary.csv` (`1.06×–5.94×` faster than `OOP_Encapsulated` on `hybrid_cycle`), wins all `headroom_summary.csv` cells, and achieves `5.058` IPC / `0.500` L1d misses/visit in `pmu_roi.csv`. |
+| **Manual hot/cold SoA (`Manual_SoA_HotCold`) is fastest throughout** | **Survived (strengthened)** | Wins **50/50** `(N, F)` cells in `regime_summary.csv` (`1.06×–5.94×` faster than `OOP_Encapsulated` on `hybrid_cycle`), wins all `headroom_summary.csv` cells, and achieves `5.039` IPC / `0.500` L1d misses/visit in `pmu_roi.csv`. |
 | **Fusion sweeps converge below `~1e3` channels** | **Survived** | At `N <= 1,000`, `fusion_tick_only` is `< 1.5 µs` (`< 0.015%` of 10 ms budget) across all four layouts (`regime_summary.csv`, `tail_summary.csv`). |
-| **Random-ID ingestion is `~2×` slower in EnTT even at `N=10`** | **Survived (proven architectural, not codegen)** | `pmu_roi.csv` (`N=250k, F=5000`) shows `ECS_EnTT` (`180.14 µs`, `1.80%` budget) is `2.08×` slower than `Manual_SoA_HotCold` (`86.66 µs`, `0.87%`) due to `1.22×` instructions/frame (`77.18` vs `63.18`) and `0.58×` IPC (`0.453` vs `0.784`); product `1.22 × 1.73 = 2.11×` matches `2.12×` cycles ratio. |
+| **Random-ID ingestion is `~2×` slower in EnTT even at `N=10`** | **Survived (proven architectural, not codegen)** | `pmu_roi.csv` (`N=250k, F=5000`) shows `ECS_EnTT` (`187.02 µs`, `1.87%` budget) is `2.25×` slower than `Manual_SoA_HotCold` (`83.17 µs`, `0.83%`) due to `1.22×` instructions/frame (`77.18` vs `63.18`) and `0.54×` IPC (`0.439` vs `0.813`); `6.384` L1d / `5.646` L2 misses/frame vs `3.907` / `3.358`. |
 | **EnTT beats OOP in `hybrid_cycle` only around `N = 100k–250k`** | **Changed (artifact of `F=20,000`)** | `bridge_summary.csv` confirms that at `F=20,000`, `ECS_EnTT` only flips `OOP_Encapsulated` at `N=250k` (`1,062.16 µs` vs `2,295.07 µs`). However, at realistic single-bus `F=50–250` (`regime_summary.csv`), crossover drops 20–50× earlier to **`N = 5,000`** (`1.26×` at `F=50`, `1.14×` at `F=250`), and at `F=1,000` to **`N = 50,000`** (`1.17×`). |
 | **ECS degrades much faster than OOP under component churn** | **Changed (needs toggle vs consume split)** | In realistic low-churn (`D<=5%, C<=5%`, `churn_low_summary.csv`), tag-churn `ECS_EnTT` toggle (`50.71 µs` at `N=250k, D=5%, C=5%`) is `13.5×` slower than `Manual_SoA_HotCold` (`3.75 µs`), **but** `ECS_EnTT_OwningGroup` consume (`6.24 µs`) and `Manual_SoA_IndexList` (`11.12 µs`) beat full-scan `Manual_SoA_HotCold` (`289.79 µs`) by `26×–46×`. |
 | **"Layouts converge while cache-resident" in `branch_heavy`** | **Changed (partially retired)** | Layouts do **not** converge at L3-resident `N=10k–100k`: `Manual_SoA_HotCold` leads `OOP_Encapsulated` by `1.18×–1.19×` (`71.5 vs 84.9 µs` at `10k`; `602.4 vs 719.5 µs` at `100k`, `branch_summary.csv`), expanding to `1.56×–1.78×` at `N=250k` (`1,406–1,407 µs` vs `2,195–2,508 µs`) and `4.64×` at `N=2M` (`10.80 ms` vs `38.90 ms` in `pmu_roi.csv`, `3.60×` in `pmu_roi.csv` warm fusion `OOP_Encap / Manual_SoA = 4.64×`). |
@@ -39,6 +39,23 @@ Running the hardened harness (`SignalTable` + periodic traffic + universal primi
 Subtracting `Lookup_Only` from `ingest_total` provides an **estimate** of layout-attributable ingest cost (overlapping out-of-order execution on Zen 3 means decode/hash latency partially hides behind memory stalls):
 - At `N=10,000, F=1,000`: `Lookup_Only = 4.16 µs`; estimated layout delta: `Manual_SoA_HotCold +4.90 µs` (`9.06 µs` total), `OOP_Encapsulated +5.57 µs` (`9.73 µs`), `OOP_Polymorphic +9.01 µs` (`13.17 µs`), `ECS_EnTT +12.33 µs` (`16.49 µs`).
 - At `N=250,000, F=1,000`: `Lookup_Only = 7.05 µs`; estimated layout delta: `Manual_SoA_HotCold +9.80 µs` (`16.85 µs`), `OOP_Encapsulated +11.77 µs` (`18.82 µs`), `OOP_Polymorphic +20.97 µs` (`28.02 µs`), `ECS_EnTT +29.09 µs` (`36.14 µs`).
+
+### Hybrid Superadditivity Breakdown (`N = 250,000, F = 20,000`, `hybrid_breakdown_summary.csv` & `pmu_roi.csv`)
+
+In the original and bridge `F=20,000` configuration (`N=250,000`), `OOP_Encapsulated` `hybrid_cycle` (`2,295.1 µs` in `bridge_summary.csv`; `2,568.3 µs` unsplit / `2,569.6 µs` split in `hybrid_breakdown_summary.csv`) substantially exceeds the sum of its standalone `ingest_only` (`583.0 µs`) and `fusion_tick_only` (`1,029.8 µs`) stages (`1,612.8 µs`, a **`+956.8 µs` / `+59%` superadditive penalty**), whereas `Manual_SoA_HotCold` and `ECS_EnTT` remain nearly additive (`10` launches, `1,000` samples/launch, `steady_clock` timed per stage inside the hybrid loop):
+
+| Pipeline | Standalone Ingest (µs / % tick) | Standalone Fusion (µs / % tick) | Sum (`in + fu`) | Hybrid Ingest Stage (µs) | Hybrid Fusion Stage (µs) | Hybrid Split Total (µs) | Unsplit `ingest+fusion` (µs) | Hybrid `L2` / `DRAM` fills per tick (`pmu_roi.csv`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `Manual_SoA_HotCold` | `364.3` (`3.64%`) | `177.2` (`1.77%`) | `541.5` | `378.4` (`+3.9%`) | `176.4` (`-0.5%`) | `556.6` (`5.57%`) | `558.4` (`5.58%`) | `78.5k` / **`1.18k`** (`IPC 1.802`) |
+| `ECS_EnTT` | `769.4` (`7.69%`) | `295.8` (`2.96%`) | `1,065.2` | `807.0` (`+4.9%`) | `298.5` (`+0.9%`) | `1,105.5` (`11.06%`) | `1,131.1` (`11.31%`) | `112.1k` / **`1.96k`** (`IPC 1.315`) |
+| `OOP_Encapsulated` | `583.0` (`5.83%`) | `1,029.8` (`10.30%`) | `1,612.8` | **`1,329.4` (`2.28×`)** | **`1,234.7` (`1.20×`)** | **`2,569.6`** (`25.70%`) | **`2,568.3`** (`25.68%`) | `253.6k` / **`49.82k`** (`IPC 0.454`) |
+| `OOP_Polymorphic` | `733.7` (`7.34%`) | `1,212.8` (`12.13%`) | `1,946.5` | `1,066.0` (`1.45×`) | `824.2` *(re-alloc)* | `1,912.4` (`19.12%`) | `3,034.9` (`30.35%`) | `188.8k` / `23.99k` (`IPC 0.664`) |
+
+Per-launch medians (`hybrid_breakdown_all_launches.csv`, runs `1..10`, `µs`):
+- **`OOP_Encapsulated`:** standalone ingest `550.4–610.6`, standalone fusion `955.6–1,127.2`, **`hybrid_ingest` `1,279.2–1,387.4`**, **`hybrid_fusion` `1,198.5–1,303.9`**, **`hybrid_total` `2,481.7–2,704.7`** (every launch matches unsplit `ingest+fusion` `2,485.3–2,624.6`).
+- **`ECS_EnTT`:** standalone ingest `755.2–779.4`, standalone fusion `294.5–296.6`, **`hybrid_ingest` `755.8–835.2`**, **`hybrid_fusion` `295.6–301.2`**, **`hybrid_total` `1,057.8–1,138.0`** (unsplit `1,076.7–1,173.4` + one launch at `1,478.2`).
+
+**Mechanism:** In `OOP_Encapsulated`, `250,000 × 272 B = 68.0 MB` (`2.1×` the 32 MiB L3). When `run_fusion_tick` linearly sweeps all `68.0 MB`, it evicts every `SensorObject` cache line from L3. The next tick's `process_batch(20,000)` suffers cold DRAM/L2 misses on random target updates (`hybrid_ingest` jumps `2.28×`, from `583.0 µs` to `1,329.4 µs`), while dirty modified cache lines from `ingest` increase pressure during the subsequent `fusion` sweep (`1,029.8 -> 1,234.7 µs`). Overall ROI `pmu_roi.csv` shows `OOP_Encapsulated` suffers **`49,817` DRAM fills/tick** (`42.3×` more than `Manual_SoA_HotCold`'s `1,178` and `25.4×` more than `ECS_EnTT`'s `1,965`), because `Manual_SoA_HotCold` (`8.0 MB` hot array) and `ECS_EnTT` (`8.0 MB` packed `HotSensorRecord` pool + `~2 MB` sparse pages) keep all hot data L3-resident across both stages. *(Note on `OOP_Polymorphic`: unsplit `ingest+fusion` ran on the fragmented instance from `ingest`/`fusion` (`3,004–3,148 µs` in 6/10 launches, `1,958–2,081 µs` in 4/10), whereas constructing a second pipeline instance for the split-timed loop allocated freshly coalesced chunks and stayed at `1,815–2,139 µs` across all 10 launches; in split timing on `OOP_Encapsulated` and `OOP_Polymorphic`, minor `nivcsw` flagged the split loop in 6–10 launches solely due to longer combined stage duration.)*
 
 ---
 
@@ -79,29 +96,40 @@ In `results_hardened/tail_all_launches.csv` (`N=250k, F=1,000, fusion_tick_only`
 
 Measured with in-process `perf_event_open` around **only** the timed loop (`N=250,000, F=5,000`; `N=2M` run as appendix):
 
-| Workload / Mode | `N` | Pipeline | `p50` (µs / % budget) | Insns / op | `IPC` | `L1d` miss/op | `L2` dmnd/op | `DRAM` fills/op | `dTLB` miss/op | Branch miss % |
+| `Workload / Mode` | `N` | Pipeline | `p50` (µs / % budget) | Insns / op | `IPC` | `L1d` miss/op | `L2` dmnd/op | `DRAM` fills/op | `dTLB` miss/op | Branch miss % |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ingest` (warm) | `250k` | `Manual_SoA_HotCold` | `86.66` (`0.87%`) | `63.18` | `0.784` | `3.859` | `3.269` | `0.006` | `1.571` | `4.518%` |
-| `ingest` (warm) | `250k` | `OOP_Encapsulated` | `95.97` (`0.96%`) | `63.18` | `0.698` | `4.433` | `4.371` | `0.002` | `2.002` | `4.506%` |
-| `ingest` (warm) | `250k` | `OOP_Polymorphic` | `143.70` (`1.44%`) | `63.18` | `0.463` | `4.902` | `4.868` | `0.043` | `2.479` | `4.510%` |
-| `ingest` (warm) | `250k` | `ECS_EnTT` (`*hot_pool_`) | `180.14` (`1.80%`) | `77.18` | `0.453` | `6.390` | `5.517` | `0.002` | `2.197` | `4.521%` |
-| `ingest` (warm) | `250k` | `ECS_EnTT_ViewGet` | `184.84` (`1.85%`) | `77.19` | `0.416` | `6.460` | `5.605` | `0.009` | `2.301` | `4.509%` |
-| `ingest` (warm) | `250k` | `ECS_EnTT_RegistryGet` | `223.87` (`2.24%`) | `124.19` | `0.586` | `6.485` | `5.552` | `0.016` | `2.299` | `2.672%` |
-| `ingest` (cold) | `250k` | `Manual_SoA_HotCold` | `487.87` (`4.88%`) | `63.19` | `0.135` | `3.906` | `3.475` | `3.064` | `1.742` | `4.808%` |
-| `ingest` (cold) | `250k` | `ECS_EnTT` | `1,119.53` (`11.20%`) | `77.19` | `0.072` | `6.457` | `5.806` | `4.796` | `2.463` | `4.816%` |
-| `fusion` (warm) | `250k` | `Manual_SoA_HotCold` | `170.75` (`1.71%`) | **`16.00`** | **`5.058`** | `0.500` | `0.001` | `0.000` | `0.006` | `0.034%` |
-| `fusion` (warm) | `250k` | `ECS_EnTT` (`range-for`) | `287.89` (`2.88%`) | **`23.00`** | `4.319` | `0.501` | `0.002` | `0.000` | `0.007` | `0.034%` |
-| `fusion` (warm) | `250k` | `ECS_EnTT_PoolEach` | `287.81` (`2.88%`) | `23.00` | `4.329` | `0.501` | `0.002` | `0.000` | `0.007` | `0.034%` |
-| `fusion` (warm) | `250k` | `ECS_EnTT_ViewEach` | `287.87` (`2.88%`) | `23.00` | `4.321` | `0.501` | `0.002` | `0.000` | `0.007` | `0.036%` |
-| `fusion` (warm) | `250k` | ECS (tuned, page-wise) | **`175.94`** (`1.76%`) | **`16.01`** | **`4.894`** | `0.502` | `0.002` | `0.000` | `0.007` | `0.084%` |
-| `fusion` (warm) | `250k` | `OOP_Encapsulated` | `928.44` (`9.28%`) | `16.00` | `0.866` | `1.501` | `0.746` | `0.063` | `0.066` | `0.035%` |
-| `fusion` (warm) | `250k` | `OOP_Polymorphic` | `603.93` (`6.04%`) | `17.00` | `1.465` | `1.127` | `0.387` | `0.009` | `0.072` | `0.034%` |
-| `fusion` (cold) | `250k` | `Manual_SoA_HotCold` | `711.63` (`7.12%`) | `16.00` | `1.215` | `0.500` | `0.002` | `0.000` | `0.008` | `0.039%` |
-| `fusion` (cold) | `250k` | `ECS_EnTT` | `729.77` (`7.30%`) | `23.00` | `1.661` | `0.501` | `0.002` | `0.000` | `0.008` | `0.035%` |
-| `fusion` (cold) | `250k` | `OOP_Encapsulated` | `2,694.88` (`26.95%`) | `16.00` | `0.309` | `1.501` | `1.501` | `0.103` | `0.066` | `0.036%` |
-| `fusion` (warm, appx) | `2M` | `Manual_SoA_HotCold` | `5,403.36` (`54.03%`) | `16.00` | `1.228` | `0.500` | `0.003` | `0.000` | `0.007` | `0.004%` |
-| `fusion` (warm, appx) | `2M` | `ECS_EnTT` | `5,551.54` (`55.52%`) | `20.62` | `1.549` | `0.501` | `0.002` | `0.000` | `0.008` | `0.003%` |
-| `fusion` (warm, appx) | `2M` | `OOP_Encapsulated` | `25,049.00` (`250.5%`) | `16.00` | `0.272` | `1.501` | `1.507` | `0.181` | `0.055` | `0.005%` |
+| `ingest` (warm) | `250k` | `Manual_SoA_HotCold` | `83.17` (`0.83%`) | `63.18` | `0.813` | `3.907` | `3.358` | `0.001` | `0.990` | `4.511%` |
+| `ingest` (warm) | `250k` | `OOP_Encapsulated` | `101.35` (`1.01%`) | `63.18` | `0.637` | `4.424` | `4.340` | `0.024` | `2.003` | `4.524%` |
+| `ingest` (warm) | `250k` | `OOP_Polymorphic` | `144.37` (`1.44%`) | `63.18` | `0.451` | `4.924` | `4.970` | `0.039` | `1.246` | `4.508%` |
+| `ingest` (warm) | `250k` | `ECS_EnTT` (`*hot_pool_`) | `187.02` (`1.87%`) | `77.18` | `0.439` | `6.384` | `5.646` | `0.016` | `2.185` | `4.535%` |
+| `ingest` (warm) | `250k` | `ECS_EnTT_ViewGet` | `194.25` (`1.94%`) | `77.19` | `0.423` | `6.465` | `5.605` | `0.009` | `2.264` | `4.512%` |
+| `ingest` (warm) | `250k` | `ECS_EnTT_RegistryGet` | `233.42` (`2.33%`) | `124.19` | `0.562` | `6.473` | `5.581` | `0.022` | `2.297` | `2.682%` |
+| `ingest` (cold) | `250k` | `Manual_SoA_HotCold` | `499.47` (`4.99%`) | `63.19` | `0.129` | `3.941` | `3.517` | `3.070` | `1.742` | `4.817%` |
+| `ingest` (cold) | `250k` | `OOP_Encapsulated` | `519.34` (`5.19%`) | `63.19` | `0.124` | `4.444` | `4.598` | `3.273` | `2.122` | `4.834%` |
+| `ingest` (cold) | `250k` | `OOP_Polymorphic` | `852.05` (`8.52%`) | `63.19` | `0.075` | `4.951` | `5.207` | `4.050` | `2.594` | `4.830%` |
+| `ingest` (cold) | `250k` | `ECS_EnTT` | `1,144.73` (`11.45%`) | `77.19` | `0.072` | `6.425` | `5.726` | `4.829` | `2.412` | `4.761%` |
+| `hybrid` (warm, `F=20k`) | `250k` | `Manual_SoA_HotCold` | `607.43` (`6.07%`) | `19.49` | `1.802` | `214k`/tick | `78.5k`/tick | `1.18k`/tick | `33.3k`/tick | `1.156%` |
+| `hybrid` (warm, `F=20k`) | `250k` | `ECS_EnTT` | `1,155.43` (`11.55%`) | `27.01` | `1.315` | `254k`/tick | `112.1k`/tick | `1.96k`/tick | `46.6k`/tick | `1.124%` |
+| `hybrid` (warm, `F=20k`) | `250k` | `OOP_Polymorphic` | `1,678.28` (`16.78%`) | `20.41` | `0.664` | `380k`/tick | `188.8k`/tick | `23.99k`/tick | `68.8k`/tick | `1.126%` |
+| `hybrid` (warm, `F=20k`) | `250k` | `OOP_Encapsulated` | `2,486.81` (`24.87%`) | `19.49` | `0.454` | `464k`/tick | `253.6k`/tick | `49.82k`/tick | `57.1k`/tick | `1.132%` |
+| `fusion` (warm) | `250k` | `Manual_SoA_HotCold` | `169.71` (`1.70%`) | **`16.00`** | **`5.039`** | `0.500` | `0.001` | `0.000` | `0.006` | `0.034%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT` (`range-for`) | `287.03` (`2.87%`) | **`23.00`** | `4.311` | `0.501` | `0.001` | `0.000` | `0.007` | `0.034%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT_PoolEach` | `288.15` (`2.88%`) | `23.00` | `4.287` | `0.501` | `0.001` | `0.000` | `0.007` | `0.034%` |
+| `fusion` (warm) | `250k` | `ECS_EnTT_ViewEach` | `286.54` (`2.87%`) | `23.00` | `4.317` | `0.501` | `0.001` | `0.000` | `0.007` | `0.034%` |
+| `fusion` (warm) | `250k` | ECS (tuned, page-wise) | **`177.20`** (`1.77%`) | **`16.01`** | **`4.828`** | `0.502` | `0.001` | `0.000` | `0.007` | `0.090%` |
+| `fusion` (warm) | `250k` | `OOP_Encapsulated` | `1,346.05` (`13.46%`) | `16.00` | `0.619` | `1.502` | `0.957` | `0.123` | `0.066` | `0.035%` |
+| `fusion` (warm) | `250k` | `OOP_Polymorphic` | `612.11` (`6.12%`) | `17.00` | `1.397` | `1.126` | `0.374` | `0.016` | `0.072` | `0.034%` |
+| `fusion` (warm, aged heap) | `250k` | `OOP_Polymorphic` | `1,412.80` (`14.13%`) | `17.00` | `0.617` | `1.620` | `0.935` | `0.104` | `0.164` | `0.035%` |
+| `fusion` (warm, aged heap) | `250k` | `OOP_Encapsulated` | `1,085.24` (`10.85%`) | `16.00` | `0.758` | `1.501` | `0.873` | `0.080` | `0.066` | `0.035%` |
+| `fusion` (cold) | `250k` | `Manual_SoA_HotCold` | `820.71` (`8.21%`) | `16.00` | `1.002` | `0.500` | `0.002` | `0.000` | `0.008` | `0.035%` |
+| `fusion` (cold) | `250k` | `ECS_EnTT` | `801.36` (`8.01%`) | `23.00` | `1.522` | `0.501` | `0.002` | `0.000` | `0.008` | `0.035%` |
+| `fusion` (cold) | `250k` | `OOP_Polymorphic` | `2,489.96` (`24.90%`) | `17.00` | `0.365` | `1.127` | `0.996` | `0.016` | `0.072` | `0.036%` |
+| `fusion` (cold) | `250k` | `OOP_Encapsulated` | `2,935.04` (`29.35%`) | `16.00` | `0.292` | `1.501` | `1.499` | `0.111` | `0.066` | `0.038%` |
+| `fusion` (warm, appx) | `2M` | `Manual_SoA_HotCold` | `6,292.41` (`62.92%`) | `16.00` | `1.082` | `0.500` | `0.002` | `0.000` | `0.008` | `0.004%` |
+| `fusion` (warm, appx) | `2M` | `ECS_EnTT` | `6,306.06` (`63.06%`) | `20.62` | `1.388` | `0.501` | `0.002` | `0.000` | `0.008` | `0.003%` |
+| `fusion` (warm, appx) | `2M` | ECS (tuned, page-wise) | `5,661.97` (`56.62%`) | `13.63` | `1.011` | `0.502` | `0.002` | `0.000` | `0.008` | `0.042%` |
+| `fusion` (warm, appx) | `2M` | `OOP_Polymorphic` | `28,786.59` (`287.9%`) | `17.00` | `0.251` | `1.625` | `1.497` | `0.006` | `0.072` | `0.005%` |
+| `fusion` (warm, appx) | `2M` | `OOP_Encapsulated` | `26,554.17` (`265.5%`) | `16.00` | `0.257` | `1.503` | `1.508` | `0.199` | `0.066` | `0.005%` |
 
 **Cache lines per visit, predicted vs measured** (`fusion`, warm, `N=250k`; derivation in `tests/layout_report.cpp`):
 

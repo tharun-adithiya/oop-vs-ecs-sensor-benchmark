@@ -3,7 +3,7 @@
   "env_valid": true,
   "env_guard_reasons": [],
   "cli_args": "./build/sensor_bench --mode pmu_roi --appendix-stress --out results_hardened/pmu_roi.csv",
-  "git_commit": "6f495b2b7d8f13ee213b48d7277e15f2ce5bb61b",
+  "git_commit": "94256e676116070aff415d249088487e0abee407",
   "compiler": "GNU 15.2.0",
   "cmake_version": "4.2.3",
   "entt_version": "3.14.0",
