@@ -1,0 +1,82 @@
+{
+  "environment": {
+    "governor": "performance",
+    "sibling_governor": "performance",
+    "smt_active": "1",
+    "boost": "1",
+    "thp": "always [madvise] never",
+    "perf_paranoid": "1",
+    "pre_run_sibling_busy_pct": 0.99,
+    "env_valid": true,
+    "env_guard_reasons": []
+  },
+  "mode": "churn_low",
+  "launches": 10,
+  "core": 3,
+  "sibling": 9,
+  "quick": false,
+  "launch_logs": [
+    {
+      "run_id": 1,
+      "elapsed_s": 10.065784295999038,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 2,
+      "elapsed_s": 9.004298799001845,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 3,
+      "elapsed_s": 10.115917181996338,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 4,
+      "elapsed_s": 10.097721815000114,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 5,
+      "elapsed_s": 8.992587197004468,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 6,
+      "elapsed_s": 10.088584732002346,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 7,
+      "elapsed_s": 10.425835250003729,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 8,
+      "elapsed_s": 10.057931982002629,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 9,
+      "elapsed_s": 10.090571941000235,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 10,
+      "elapsed_s": 10.053246198003762,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    }
+  ],
+  "raw_csv": "results_hardened/churn_low_all_launches.csv",
+  "summary_csv": "results_hardened/churn_low_summary.csv"
+}

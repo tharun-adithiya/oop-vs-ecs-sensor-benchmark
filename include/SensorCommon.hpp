@@ -196,6 +196,9 @@ std::unique_ptr<ISensorPipeline> make_ecs_entt_owning_group_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_view_get_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_pool_get_pipeline();
 std::unique_ptr<ISensorPipeline> make_ecs_entt_registry_get_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_pool_each_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_view_each_pipeline();
+std::unique_ptr<ISensorPipeline> make_ecs_entt_raw_pages_pipeline();
 std::unique_ptr<ISensorPipeline> make_pipeline_by_name(const std::string& name);
 
 } // namespace bench

@@ -1,0 +1,129 @@
+run_id,env_valid,pipeline,display_name,workload,stage,mapping_mode,traffic_mode,num_sensors,frames_per_tick,implied_channel_hz,active_fraction,density_pct,churn_pct,samples,batched,batch_k,cold_cache,p50_ns,iqr_ns,p99_ns,p999_ns,jitter_ns,steady_allocs,nivcsw,majflt,noisy_flag,checksum
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,130.00,19.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,792.00,19.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,221.00,20.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,140.00,1.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,71.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,17904.00,90.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,40.00,0.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,110.00,1.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,41.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,20829.00,169.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,30.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,521.00,50.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,30.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,28865.00,80.00,NA,NA,NA,0,1,0,0,298
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,40.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,1,1000,0,1,0,17604.00,110.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,651.00,30.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,811.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,1212.00,50.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,141.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,280.00,20.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,17884.00,120.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,111.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,120.00,9.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,120.00,20.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,20449.00,271.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,80.00,1.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,1112.00,101.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,80.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,28724.00,91.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,70.00,10.00,NA,NA,NA,0,0,0,0,298
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,1,5,1000,0,1,0,17453.00,120.00,NA,NA,NA,0,0,0,0,298
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,701.00,40.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,3957.00,40.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,1272.00,59.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,622.00,10.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,281.00,20.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,22352.00,181.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,120.00,19.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,621.00,10.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,121.00,11.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,24728.00,210.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,80.00,1.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,1673.00,91.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,80.00,10.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,28855.00,80.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,70.00,10.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,1,1000,0,1,0,17544.00,110.00,NA,NA,NA,0,0,0,0,1515
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,3507.00,100.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,3977.00,50.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,6352.00,140.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,651.00,10.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,1292.00,51.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,23515.00,160.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,511.00,30.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,641.00,11.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,511.00,50.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,25769.00,200.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,311.00,20.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,2545.00,91.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,301.00,20.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,28765.00,70.00,NA,NA,NA,0,1,0,0,1467
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,271.00,20.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,25000,7750,31.0000,1.0000,5,5,1000,0,1,0,17453.00,129.00,NA,NA,NA,0,0,0,0,1467
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,691.00,171.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,290865.00,10800.00,NA,NA,NA,0,1,0,0,2553
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,872.00,211.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,1363.00,50.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,1062.00,170.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,178410.00,3737.00,NA,NA,NA,0,2,0,0,2553
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,3607.00,240.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,1222.00,19.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,310.00,100.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,6853.00,290.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,291.00,90.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,290805.00,3888.00,NA,NA,NA,0,1,0,0,2553
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,391.00,100.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,182468.00,4979.00,NA,NA,NA,0,1,0,0,2553
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,2896.00,430.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,1,1000,0,1,0,11662.00,300.00,NA,NA,NA,0,0,0,0,2553
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,2835.00,331.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,289191.00,9658.00,NA,NA,NA,0,4,0,0,2555
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,3196.00,410.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,1643.00,60.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,4649.00,312.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,178490.00,3586.00,NA,NA,NA,0,3,0,0,2555
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,17303.00,380.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,1252.00,20.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,1182.00,280.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,12654.00,310.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,1202.00,251.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,290754.00,3817.00,NA,NA,NA,0,2,0,0,2555
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,1924.00,301.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,182368.00,4268.00,NA,NA,NA,0,2,0,0,2555
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,12234.00,1905.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,1,5,1000,0,1,0,13566.00,241.00,NA,NA,NA,0,0,0,0,2555
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,2855.00,320.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,336021.00,9047.00,NA,NA,NA,0,4,0,0,12749
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,3557.00,1152.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,11091.00,250.00,NA,NA,NA,0,1,0,0,12749
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,4659.00,311.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,238074.00,3787.00,NA,NA,NA,0,2,0,0,12749
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,20490.00,3277.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,6292.00,50.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,1092.00,241.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,21982.00,252.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,1142.00,260.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,290514.00,4529.00,NA,NA,NA,0,2,0,0,12749
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,1934.00,310.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,182368.00,4068.00,NA,NA,NA,0,2,0,0,12749
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,12334.00,2234.00,NA,NA,NA,0,0,0,0,12749
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,1,1000,0,1,0,74973.00,791.00,NA,NA,NA,0,1,0,0,12749
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,14337.00,1544.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,341060.00,9600.00,NA,NA,NA,0,6,0,0,12744
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,8166.00,6001.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,Manual_SoA_IndexList,Manual SoA (Index List),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,11202.00,171.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,21992.00,361.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,ECS_EnTT_FlagOnly,ECS (EnTT Flag-Only),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,240148.00,3857.00,NA,NA,NA,0,3,0,0,12744
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,85553.00,883.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,ECS_EnTT_OwningGroup,ECS (EnTT Owning Group),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,6292.00,40.00,NA,NA,NA,0,1,0,0,12744
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,3828.00,1253.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,Manual_SoA_Bitset,Manual SoA (Bitset),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,25829.00,311.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,3576.00,1392.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,289612.00,4159.00,NA,NA,NA,0,1,0,0,12744
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,8546.00,1784.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,184622.00,4839.00,NA,NA,NA,0,0,0,0,12744
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_toggle,toggle,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,50987.00,4548.00,NA,NA,NA,0,2,0,0,12744
+2,VALID,ECS_EnTT,ECS (EnTT Tag),churn_consume,consume,dense_id,natural,250000,77500,31.0000,1.0000,5,5,1000,0,1,0,75383.00,791.00,NA,NA,NA,0,0,0,0,12744

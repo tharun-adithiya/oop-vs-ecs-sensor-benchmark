@@ -1,0 +1,92 @@
+{
+  "environment": {
+    "governor": "performance",
+    "sibling_governor": "performance",
+    "smt_active": "1",
+    "boost": "1",
+    "thp": "always [madvise] never",
+    "perf_paranoid": "1",
+    "pre_run_sibling_busy_pct": 0.0,
+    "env_valid": true,
+    "env_guard_reasons": []
+  },
+  "mode": "hybrid_breakdown",
+  "launches": 10,
+  "core": 3,
+  "sibling": 9,
+  "quick": false,
+  "launch_logs": [
+    {
+      "run_id": 1,
+      "heap_state": "",
+      "elapsed_s": 22.538854734999404,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 2,
+      "heap_state": "",
+      "elapsed_s": 21.444707233000372,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 3,
+      "heap_state": "",
+      "elapsed_s": 21.301563877000262,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 4,
+      "heap_state": "",
+      "elapsed_s": 21.634593256999324,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 5,
+      "heap_state": "",
+      "elapsed_s": 19.971627751000597,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 6,
+      "heap_state": "",
+      "elapsed_s": 19.628851372999634,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 7,
+      "heap_state": "",
+      "elapsed_s": 19.399384256000303,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 8,
+      "heap_state": "",
+      "elapsed_s": 21.188596095999856,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 9,
+      "heap_state": "",
+      "elapsed_s": 21.414377523999974,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 10,
+      "heap_state": "",
+      "elapsed_s": 19.793475829000272,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    }
+  ],
+  "raw_csv": "results_hardened/hybrid_breakdown_all_launches.csv",
+  "summary_csv": "results_hardened/hybrid_breakdown_summary.csv"
+}

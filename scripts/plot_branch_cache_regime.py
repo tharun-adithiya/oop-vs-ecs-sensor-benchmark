@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates Fig 4 (warm vs cold cache regime + Zen 3 PMU counters) strictly from CSV files."""
+"""Regenerates Fig 4 (warm vs cold cache regime + Zen 3 ROI PMU counters) strictly from CSV files."""
 import argparse
 from pathlib import Path
 import numpy as np
@@ -17,7 +17,7 @@ def main():
     rdir = Path(args.dir)
     odir = Path(args.out_dir)
     odir.mkdir(parents=True, exist_ok=True)
-    perf_path = Path(args.perf_csv) if args.perf_csv else (rdir / "perf_counters.csv")
+    perf_path = Path(args.perf_csv) if args.perf_csv else (rdir / "pmu_roi.csv")
 
     perf_df = pd.read_csv(perf_path)
     perf_df = perf_df[perf_df["env_valid"] == "VALID"]
@@ -63,13 +63,13 @@ def main():
     ax1.grid(True, axis="y", which="both", linestyle=":", alpha=0.5)
     ax1.legend(loc="upper left", frameon=True)
 
-    # Panel (b): Zen 3 PMU Cache Misses at N=250k (L3 boundary) for branch_heavy
-    p250 = perf_df[(perf_df["workload"] == "branch") & (perf_df["num_sensors"] == 250000)]
+    # Panel (b): Zen 3 ROI PMU Cache Misses per visit at N=250k (Fusion)
+    f250 = perf_df[(perf_df["workload"] == "fusion") & (perf_df["cache_mode"] == "warm") & (perf_df["num_sensors"] == 250000)]
     metrics = [
-        ("l1d_load_misses",       "L1d Load\nMisses"),
-        ("l2_demand_dc_misses",   "L2 Demand\nDC Misses"),
-        ("l3_miss_dram_fills",    "Local DRAM\nFills"),
-        ("dtlb_load_misses",      "dTLB Load\nMisses"),
+        ("l1d_load_misses",     "L1d Load\nMisses / Visit"),
+        ("l2_demand_dc_misses", "L2 Demand DC\nMisses / Visit"),
+        ("l3_miss_dram_fills",  "Local DRAM\nFills / Visit"),
+        ("dtlb_load_misses",    "dTLB Load\nMisses / Visit"),
     ]
     x2 = np.arange(len(metrics))
     w2 = 0.25
@@ -78,15 +78,20 @@ def main():
         ("Manual_SoA_HotCold", "Manual SoA hot/cold", "#2ca02c"),
         ("ECS_EnTT",           "ECS (EnTT)", "#1f77b4"),
     ]):
-        row = p250[p250["pipeline"] == pipe]
-        vals = [row[col].values[0] / 1e6 if not row.empty else 0.0 for col, _ in metrics]
-        ipc = row["ipc"].values[0] if not row.empty else 0.0
+        row = f250[f250["pipeline"] == pipe]
+        if not row.empty:
+            visits = float(row["samples"].values[0] * row["num_sensors"].values[0])
+            vals = [float(row[col].values[0]) / visits for col, _ in metrics]
+            ipc = float(row["ipc"].values[0])
+        else:
+            vals = [0.0] * len(metrics)
+            ipc = 0.0
         ax2.bar(x2 + (idx - 1.0) * w2, vals, width=w2, label=f"{lbl} (IPC {ipc:.2f})", color=color)
 
     ax2.set_xticks(x2)
     ax2.set_xticklabels([m[1] for m in metrics])
-    ax2.set_ylabel("Hardware Event Count (Millions)")
-    ax2.set_title("(b) Zen 3 PMU Breakdown at N = 250,000 (Branch-Heavy)")
+    ax2.set_ylabel("Hardware Events per Channel Visit")
+    ax2.set_title("(b) Zen 3 ROI PMU Misses per Visit (Fusion, N = 250,000)")
     ax2.grid(True, axis="y", linestyle=":", alpha=0.5)
     ax2.legend(loc="upper right", frameon=True)
 

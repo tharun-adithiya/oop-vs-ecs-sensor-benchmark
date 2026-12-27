@@ -1,0 +1,92 @@
+{
+  "environment": {
+    "governor": "performance",
+    "sibling_governor": "performance",
+    "smt_active": "1",
+    "boost": "1",
+    "thp": "always [madvise] never",
+    "perf_paranoid": "1",
+    "pre_run_sibling_busy_pct": 0.0,
+    "env_valid": true,
+    "env_guard_reasons": []
+  },
+  "mode": "branch",
+  "launches": 10,
+  "core": 3,
+  "sibling": 9,
+  "quick": false,
+  "launch_logs": [
+    {
+      "run_id": 1,
+      "heap_state": "",
+      "elapsed_s": 58.998015521000525,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 2,
+      "heap_state": "",
+      "elapsed_s": 58.66837013500026,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 3,
+      "heap_state": "",
+      "elapsed_s": 64.27297405100035,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 4,
+      "heap_state": "",
+      "elapsed_s": 58.68635702799929,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 5,
+      "heap_state": "",
+      "elapsed_s": 58.61444894299984,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 6,
+      "heap_state": "",
+      "elapsed_s": 62.103733635000026,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 7,
+      "heap_state": "",
+      "elapsed_s": 58.666782154999964,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 8,
+      "heap_state": "",
+      "elapsed_s": 58.624092103000294,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 9,
+      "heap_state": "",
+      "elapsed_s": 62.3623398360005,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    },
+    {
+      "run_id": 10,
+      "heap_state": "",
+      "elapsed_s": 58.50114857599965,
+      "sibling_max_busy_pct": 0.0,
+      "sibling_noisy": false
+    }
+  ],
+  "raw_csv": "results_hardened/branch_all_launches.csv",
+  "summary_csv": "results_hardened/branch_summary.csv"
+}

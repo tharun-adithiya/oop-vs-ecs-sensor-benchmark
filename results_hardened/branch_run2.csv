@@ -1,0 +1,36 @@
+run_id,env_valid,pipeline,display_name,workload,stage,mapping_mode,traffic_mode,num_sensors,frames_per_tick,implied_channel_hz,active_fraction,density_pct,churn_pct,samples,batched,batch_k,cold_cache,p50_ns,iqr_ns,p99_ns,p999_ns,jitter_ns,steady_allocs,nivcsw,majflt,noisy_flag,checksum
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,1000,5000,500.0000,1.0000,0,0,1000,0,1,0,5060.00,592.00,NA,NA,NA,0,0,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,1000,5000,500.0000,1.0000,0,0,1000,0,1,0,6763.00,661.00,NA,NA,NA,0,0,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,1000,5000,500.0000,1.0000,0,0,1000,0,1,0,4940.00,561.00,NA,NA,NA,0,0,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),branch_heavy,branch_filter,dense_id,periodic,1000,5000,500.0000,1.0000,0,0,1000,0,1,0,4849.00,591.00,NA,NA,NA,0,0,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,1000,5000,500.0000,1.0000,0,0,1000,0,1,0,5631.00,591.00,NA,NA,NA,0,1,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,1000,0,1,0,72609.00,2645.00,NA,NA,NA,0,1,0,0,0
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,1000,0,1,0,87276.00,6242.00,NA,NA,NA,0,0,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,1000,0,1,0,91444.00,2986.00,NA,NA,NA,0,1,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,1000,0,1,0,71195.00,1895.00,NA,NA,NA,0,0,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,10000,5000,50.0000,1.0000,0,0,1000,0,1,0,81215.00,1915.00,NA,NA,NA,0,2,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,1000,0,1,0,322715.00,4328.00,NA,NA,NA,0,1,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,1000,0,1,0,378190.00,5742.00,NA,NA,NA,0,2,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,1000,0,1,0,322173.00,5641.00,NA,NA,NA,0,5,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,1000,0,1,0,411764.00,8696.00,NA,NA,NA,0,3,0,0,0
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,50000,5000,10.0000,1.0000,0,0,1000,0,1,0,381045.00,7314.00,NA,NA,NA,0,2,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,100000,5000,5.0000,1.0000,0,0,1000,0,1,0,603700.00,5310.00,NA,NA,NA,0,1,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,100000,5000,5.0000,1.0000,0,0,1000,0,1,0,775898.00,11181.00,NA,NA,NA,0,8,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),branch_heavy,branch_filter,dense_id,periodic,100000,5000,5.0000,1.0000,0,0,1000,0,1,0,609120.00,6443.00,NA,NA,NA,0,3,0,0,0
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,100000,5000,5.0000,1.0000,0,0,1000,0,1,0,724239.00,21941.00,NA,NA,NA,0,7,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,100000,5000,5.0000,1.0000,0,0,1000,0,1,0,728167.00,13415.00,NA,NA,NA,0,7,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,1000,0,1,0,1810348.00,14016.00,NA,NA,NA,0,11,0,0,0
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,1000,0,1,0,2509328.00,385995.00,NA,NA,NA,0,20,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,1000,0,1,0,1425083.00,11152.00,NA,NA,NA,0,6,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,1000,0,1,0,1769489.00,103978.00,NA,NA,NA,0,14,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,250000,5000,2.0000,1.0000,0,0,1000,0,1,0,1412610.00,25730.00,NA,NA,NA,0,6,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,fusion_tick_only,fusion,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,5940742.00,832886.00,NA,NA,NA,0,7,0,0,0
+2,VALID,Manual_SoA_HotCold,Manual SoA hot/cold,branch_heavy,branch_filter,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,11082854.00,217685.00,NA,NA,NA,0,16,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),fusion_tick_only,fusion,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,6372034.00,644887.00,NA,NA,NA,0,12,0,0,0
+2,VALID,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),branch_heavy,branch_filter,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,8621307.00,287607.00,NA,NA,NA,0,11,0,0,0
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),fusion_tick_only,fusion,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,25922341.00,477069.00,NA,NA,NA,0,34,0,0,0
+2,VALID,OOP_Encapsulated,OOP Encapsulated (AoS),branch_heavy,branch_filter,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,39228620.00,577710.00,NA,NA,NA,0,48,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),fusion_tick_only,fusion,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,22047123.00,1261473.00,NA,NA,NA,0,24,0,0,0
+2,VALID,OOP_Polymorphic,OOP Polymorphic (unique_ptr),branch_heavy,branch_filter,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,25114603.00,942364.00,NA,NA,NA,0,33,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),fusion_tick_only,fusion,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,6178986.00,799914.00,NA,NA,NA,0,13,0,0,0
+2,VALID,ECS_EnTT,ECS (EnTT Tag),branch_heavy,branch_filter,dense_id,periodic,2000000,20000,1.0000,1.0000,0,0,200,0,1,0,10327566.00,481166.00,NA,NA,NA,0,11,0,0,0

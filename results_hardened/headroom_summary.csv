@@ -1,0 +1,174 @@
+env_valid,workload,stage,mapping_mode,traffic_mode,num_sensors,frames_per_tick,implied_channel_hz,density_pct,churn_pct,cold_cache,pipeline,display_name,launches,batched,samples_per_launch,median_p50_ns,iqr_across_launches_ns,median_within_iqr_ns,median_p99_ns,speedup_vs_encap,speedup_ci95_lo,speedup_ci95_hi,noisy_launches,max_nivcsw,max_majflt
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,140000,5000,3.5714,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,424468.0,0.0,69692.0,770498.0,1.0,1.0,1.0,0,29,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,140000,5000,3.5714,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,429849.0,0.0,24818.0,535570.0,0.9874816505330942,0.9874816505330942,0.9874816505330942,0,27,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,145000,5000,3.4483,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,586748.0,0.0,55385.0,878955.0,1.0,1.0,1.0,0,40,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,145000,5000,3.4483,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,540850.5,103086.5,44219.0,780722.0,1.0848617131721243,0.9111885168890745,1.3403294926033205,0,47,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,150000,1000,0.6667,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,402607.0,0.0,33404.0,615693.0,,,,0,35,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,150000,5000,3.3333,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,562501.0,0.0,95973.0,1031534.0,,,,0,33,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,155000,5000,3.2258,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,599612.0,0.0,123815.0,1400277.0,,,,0,37,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,160000,1000,0.625,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,364464.0,0.0,10930.0,434297.0,,,,0,20,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,170000,1000,0.5882,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,538004.0,0.0,92646.0,1002068.0,1.0,1.0,1.0,0,44,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,170000,1000,0.5882,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,398679.0,0.0,14457.0,474784.0,1.3494666134910542,1.3494666134910542,1.3494666134910542,0,23,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,170000,5000,2.9412,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),3,0,10000,595804.0,14683.0,97466.0,1032376.0,1.0,0.9516662359871422,1.0507885666057306,0,47,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,170000,5000,2.9412,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,695034.0,0.0,81976.0,1091810.0,0.8572300060140943,0.8319031874699655,0.8741543579163034,0,78,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,175000,100,0.0571,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,367721.0,0.0,7374.0,443084.0,,,,0,24,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,175000,5000,2.8571,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),3,0,10000,614721.0,7098.5,103106.0,1058717.0,1.0,0.9772289836848082,1.0233016178350849,0,49,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,180000,1000,0.5556,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,456419.0,0.0,22563.0,643706.0,,,,0,39,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,185000,100,0.0541,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,466008.0,0.0,147010.0,929600.0,1.0,1.0,1.0,0,33,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,185000,5000,2.7027,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,790586.0,0.0,138614.0,1186961.0,1.0,1.0,1.0,0,53,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,185000,5000,2.7027,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,648219.5,40662.5,79762.0,989184.0,1.2196269936341009,1.1476363150728282,1.301254038715709,0,44,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,190000,100,0.0526,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,398328.5,4879.5,10009.0,504766.0,,,,0,29,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,190000,1000,0.5263,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,515191.0,0.0,107354.0,1021135.0,1.0,1.0,1.0,0,38,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,190000,5000,2.6316,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,711304.0,0.0,47050.0,1002820.0,1.0,1.0,1.0,0,44,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,195000,1000,0.5128,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,559295.0,0.0,67889.0,953776.0,1.0,1.0,1.0,0,40,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,195000,1000,0.5128,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,477940.5,14066.5,20704.5,642869.5,1.1702188870790402,1.1367622818374534,1.2057045663262007,0,35,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,200000,100,0.05,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,484232.0,0.0,58091.0,921696.0,1.0,1.0,1.0,0,36,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,200000,100,0.05,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),4,0,10000,577179.0,308605.5,75198.0,843416.0,0.8389633025456574,0.6137334377701225,1.1506812856742281,0,55,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,200000,1000,0.5,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),4,0,10000,593260.0,21692.0,83339.0,1052425.0,1.0,0.9345620667926906,1.0700198900987763,0,44,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,205000,1000,0.4878,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),2,0,10000,613754.0,16666.0,72868.0,1007338.5,1.0,0.9471273119507629,1.0558242671097058,0,43,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,205000,1000,0.4878,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,631974.0,0.0,99259.0,1170931.0,0.9711697000193046,0.9447983619579287,0.9975410380806805,0,57,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,210000,100,0.0476,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),4,0,10000,591166.0,17094.75,107460.0,1130714.0,1.0,0.9440207995723705,1.050591947648426,0,48,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,210000,1000,0.4762,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,685876.0,0.0,181506.0,6966907.0,1.0,1.0,1.0,0,59,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,215000,100,0.0465,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),3,0,10000,621083.0,9739.0,102605.0,1038889.0,1.0,0.9690599485338501,1.031927902409919,0,45,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,215000,5000,2.3256,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,1190973.0,234572.0,130123.0,1665797.5,,,,1,106,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,220000,100,0.0455,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,474734.0,0.0,19759.0,699242.0,,,,0,32,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,220000,1000,0.4545,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,548545.0,0.0,29897.0,788412.0,,,,0,37,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,225000,100,0.0444,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,674324.0,0.0,50948.0,976679.0,1.0,1.0,1.0,0,47,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,225000,100,0.0444,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,714080.0,0.0,94159.0,1199635.0,0.9443255657629397,0.9443255657629397,0.9443255657629397,0,54,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,235000,1000,0.4255,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,1083865.0,0.0,179802.0,2135638.0,,,,0,86,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,240000,1000,0.4167,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,570466.0,0.0,34896.0,919030.0,,,,0,48,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,240000,5000,2.0833,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,509319.0,0.0,43744.0,672771.0,,,,0,35,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,275000,100,0.0364,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,1323610.0,0.0,75052.0,1653218.0,,,,0,89,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,300000,5000,1.6667,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,633977.5,24446.5,68385.5,945621.5,,,,0,43,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,325000,5000,1.5385,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,662261.0,0.0,85614.0,1012078.0,,,,0,47,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,350000,5000,1.4286,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,729519.5,22893.5,92761.5,1020544.0,,,,0,54,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,375000,5000,1.3333,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,794122.5,7975.5,97355.5,974010.0,,,,0,57,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,375000,5000,1.3333,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,613157.5,14728.5,90798.5,1032822.5,,,,0,54,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,400000,5000,1.25,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,869536.0,0.0,118746.0,1194865.0,,,,0,69,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,400000,5000,1.25,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,684424.0,0.0,109269.0,970759.0,,,,0,55,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,425000,5000,1.1765,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,837114.0,0.0,32712.0,1147385.0,,,,0,68,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,425000,5000,1.1765,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),3,0,10000,766781.0,44114.0,122825.0,998571.0,,,,0,53,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,450000,5000,1.1111,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),3,0,10000,802328.0,18610.5,126041.0,1053507.0,,,,0,64,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,475000,1000,0.2105,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,641943.0,0.0,37251.0,780557.0,,,,0,55,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,500000,100,0.02,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,648887.0,0.0,63311.0,1113553.0,,,,0,38,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,500000,5000,1.0,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,817156.0,0.0,38784.0,1172383.0,,,,0,65,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,500000,5000,1.0,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,682830.0,0.0,78770.0,1174898.0,,,,0,45,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,550000,1000,0.1818,0,0,0,ECS_EnTT,ECS (EnTT Tag),4,0,10000,774144.0,7812.5,53351.5,965594.0,,,,0,66,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,550000,5000,0.9091,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,744668.0,0.0,115119.0,954417.0,,,,0,51,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,575000,5000,0.8696,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,5,0,10000,760078.0,40828.0,81506.0,1009363.0,,,,0,73,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,600000,100,0.0167,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,741673.0,7504.0,29246.0,909948.0,,,,1,107,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,600000,100,0.0167,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,457852.0,0.0,27241.0,619720.0,,,,0,33,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,600000,100,0.0167,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,420270.0,0.0,16851.0,571579.0,,,,0,27,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,600000,1000,0.1667,0,0,0,ECS_EnTT,ECS (EnTT Tag),4,0,10000,864492.0,11815.0,64137.5,1039339.5,,,,0,65,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,600000,1000,0.1667,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,628487.0,0.0,85082.0,1165299.0,,,,0,41,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,600000,5000,0.8333,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,2,0,10000,837725.5,0.5,122178.0,1151387.5,,,,0,57,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,625000,1000,0.16,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,522766.0,0.0,40026.0,865679.0,,,,0,36,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,650000,100,0.0154,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,800815.0,4328.0,36073.0,994078.5,,,,0,55,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,650000,1000,0.1538,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,887921.0,0.0,25659.0,1009252.0,,,,0,61,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,650000,1000,0.1538,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),4,0,10000,701886.5,44268.75,109318.0,1028299.0,,,,0,77,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,650000,5000,0.7692,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,830462.0,0.0,35649.0,1008802.0,,,,0,62,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,675000,100,0.0148,0,0,0,ECS_EnTT,ECS (EnTT Tag),4,0,10000,832941.5,9431.75,28429.5,1019842.5,,,,0,66,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,675000,100,0.0148,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,625712.0,0.0,99089.0,992772.0,,,,0,39,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,675000,1000,0.1481,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),4,0,10000,736583.0,9886.0,112224.0,1010800.0,,,,0,67,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,700000,100,0.0143,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,868444.0,0.0,49093.0,1059908.0,,,,0,64,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,700000,100,0.0143,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,605273.0,0.0,76836.0,891848.0,,,,0,45,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,700000,1000,0.1429,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,2,0,10000,641221.0,2064.0,101865.0,1070228.0,,,,0,53,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,725000,100,0.0138,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,675592.5,14652.5,104258.5,956478.0,,,,0,46,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,725000,100,0.0138,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,2,0,10000,675481.5,3581.5,103682.0,1009834.0,,,,0,49,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,725000,1000,0.1379,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,5,0,10000,712177.0,16581.0,113146.0,1062363.0,,,,0,60,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,750000,100,0.0133,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,731749.5,1387.5,119292.0,1060275.0,,,,0,57,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,750000,100,0.0133,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,660087.0,0.0,118195.0,930171.0,,,,0,47,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,750000,1000,0.1333,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,781920.0,0.0,44164.0,1026505.0,,,,0,55,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,750000,1000,0.1333,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,759126.0,0.0,98076.0,1019352.0,,,,0,48,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,775000,100,0.0129,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,764631.0,17047.0,126682.0,1060304.0,,,,0,53,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,775000,100,0.0129,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,5,0,10000,749769.0,15009.0,114788.0,1067664.0,,,,0,59,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,800000,1000,0.125,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,766941.0,0.0,41299.0,993101.0,,,,0,52,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,825000,100,0.0121,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,758655.0,0.0,39305.0,975187.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_hi,dense_id,periodic,850000,100,0.0118,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,834259.0,0.0,45506.0,1079095.0,,,,0,61,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,135000,5000,3.7037,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,402196.0,0.0,72599.0,869315.0,1.0,1.0,1.0,0,32,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,135000,5000,3.7037,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,521884.0,0.0,56568.0,762523.0,0.7706616796069624,0.7706616796069624,0.7706616796069624,0,37,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,140000,5000,3.5714,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,413167.0,0.0,59152.0,705323.0,1.0,1.0,1.0,0,27,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,140000,5000,3.5714,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,539027.0,82878.0,68766.5,812973.5,0.7665052028933615,0.6643570963410811,0.9057720174767455,0,52,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,145000,1000,0.6897,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,363261.0,0.0,23054.0,573522.0,,,,0,26,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,145000,5000,3.4483,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,553815.0,0.0,54313.0,802298.0,,,,0,35,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,150000,5000,3.3333,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,473442.0,0.0,38414.0,715613.0,,,,0,29,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,155000,1000,0.6452,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,501845.0,0.0,45767.0,759667.0,,,,0,34,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,165000,1000,0.6061,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,488300.0,0.0,56518.0,903450.0,1.0,1.0,1.0,0,36,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,165000,1000,0.6061,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,561870.0,0.0,79592.0,951212.0,0.8690622385961165,0.8690622385961165,0.8690622385961165,0,38,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,165000,5000,3.0303,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),3,0,10000,548405.0,771.5,89871.0,970108.0,1.0,0.9971868989343762,1.0028210369276112,0,53,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,165000,5000,3.0303,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,498520.0,0.0,39605.0,698741.0,1.1000661959399824,1.097171628018936,1.1002667896975047,0,33,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,170000,100,0.0588,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,355637.0,0.0,7044.0,429328.0,,,,0,21,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,170000,5000,2.9412,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),3,0,10000,581077.0,9478.0,95452.0,992189.0,1.0,0.9678768488266475,1.0331892959443087,0,41,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,175000,1000,0.5714,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,589072.0,0.0,68852.0,924691.0,,,,0,47,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,180000,100,0.0556,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,391285.0,0.0,76536.0,784564.0,1.0,1.0,1.0,0,22,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,180000,5000,2.7778,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,644969.0,0.0,74291.0,996388.0,1.0,1.0,1.0,0,40,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,180000,5000,2.7778,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,565567.5,49634.5,55661.0,853455.0,1.1403926144978274,1.0483857334664062,1.2501022419577736,0,39,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,185000,100,0.0541,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,473973.0,18696.0,49178.5,806952.0,,,,0,38,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,185000,1000,0.5405,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,480856.0,0.0,48212.0,967904.0,1.0,1.0,1.0,0,31,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,185000,5000,2.7027,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,708209.0,0.0,50857.0,989484.0,1.0,1.0,1.0,0,47,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,190000,1000,0.5263,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,691657.0,0.0,78740.0,1012198.0,1.0,1.0,1.0,0,56,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,190000,1000,0.5263,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,504611.5,67308.5,41664.5,779284.5,1.3706722894741796,1.2093597006574346,1.5816424767266632,0,55,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,195000,100,0.0513,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,467871.0,0.0,50697.0,888251.0,1.0,1.0,1.0,0,40,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,195000,100,0.0513,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),4,0,10000,427509.0,43075.5,17508.5,625336.0,1.0944120474656673,0.9100247019236379,1.1515293967078837,0,39,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,195000,1000,0.5128,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),4,0,10000,547863.5,15225.25,74792.5,966941.5,1.0,0.9306427062887517,1.0768631237525406,0,40,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,200000,1000,0.5,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),2,0,10000,580185.0,11923.0,79917.5,982471.5,1.0,0.9597269417065806,1.0419630381760525,0,41,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,200000,1000,0.5,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,579574.0,0.0,78309.0,997180.0,1.0010542225841739,0.980482216248486,1.0216262289198619,0,45,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,205000,100,0.0488,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),4,0,10000,525506.0,8098.75,72793.0,955675.5,1.0,0.9525886368621309,1.0497710777802727,0,49,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,205000,1000,0.4878,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,674003.0,0.0,284341.0,4948604.0,1.0,1.0,1.0,0,49,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,210000,100,0.0476,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),3,0,10000,570838.0,19471.5,78701.0,986739.0,1.0,0.9326794255891825,1.0721797571210392,0,43,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,210000,5000,2.381,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),2,0,10000,812427.5,160425.5,59894.0,1100766.5,,,,0,69,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,215000,100,0.0465,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,751782.0,0.0,133886.0,1254850.0,,,,0,47,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,215000,1000,0.4651,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,677110.0,0.0,66927.0,1047094.0,,,,0,56,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,220000,100,0.0455,0,0,0,OOP_Encapsulated,OOP Encapsulated (AoS),1,0,10000,635530.0,0.0,37912.0,922607.0,1.0,1.0,1.0,0,51,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,220000,100,0.0455,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,482018.0,0.0,15129.0,688882.0,1.3184777331966857,1.3184777331966857,1.3184777331966857,0,30,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,230000,1000,0.4348,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,570176.0,0.0,55335.0,897169.0,,,,0,40,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,235000,1000,0.4255,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,643355.0,0.0,62128.0,988633.0,,,,0,46,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,235000,5000,2.1277,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,478972.0,0.0,48042.0,775287.0,,,,0,30,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,250000,100,0.04,0,0,0,OOP_Polymorphic,OOP Polymorphic (unique_ptr),1,0,10000,622625.0,0.0,24175.0,839730.0,,,,0,49,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,275000,5000,1.8182,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,571829.0,0.0,65715.0,894363.0,,,,0,41,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,295000,5000,1.6949,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,611164.0,0.0,60535.0,814872.0,,,,0,55,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,300000,5000,1.6667,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,652042.0,0.0,76636.0,867722.0,,,,0,41,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,325000,5000,1.5385,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,681688.0,3988.0,78460.5,947580.5,,,,0,47,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,350000,5000,1.4286,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,717301.5,2519.5,88357.5,894659.0,,,,0,52,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,350000,5000,1.4286,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,574669.5,36735.5,93437.5,943653.0,,,,0,59,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,375000,5000,1.3333,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,825683.0,0.0,105691.0,981189.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,375000,5000,1.3333,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,643465.0,0.0,85702.0,853746.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,400000,5000,1.25,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,780676.0,0.0,21942.0,923899.0,,,,0,56,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,400000,5000,1.25,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),3,0,10000,688220.0,7544.0,110029.0,886969.0,,,,0,47,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,425000,5000,1.1765,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),3,0,10000,721875.0,1918.5,113567.0,948727.0,,,,0,47,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,450000,1000,0.2222,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,620523.0,0.0,36419.0,889414.0,,,,0,51,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,475000,100,0.0211,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,590235.0,0.0,50536.0,918471.0,,,,0,35,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,475000,5000,1.0526,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,760829.0,0.0,35447.0,983994.0,,,,0,57,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,475000,5000,1.0526,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,628567.0,0.0,81505.0,970648.0,,,,0,48,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,525000,1000,0.1905,0,0,0,ECS_EnTT,ECS (EnTT Tag),4,0,10000,726238.0,16701.75,46648.0,908811.0,,,,0,65,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,525000,5000,0.9524,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,694172.0,0.0,108045.0,1165319.0,,,,0,52,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,550000,5000,0.9091,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,5,0,10000,736733.0,30689.0,82927.0,947234.0,,,,0,60,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,575000,100,0.0174,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,693541.0,4078.0,21826.5,879099.0,,,,0,53,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,575000,100,0.0174,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,473251.0,0.0,38574.0,605944.0,,,,0,30,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,575000,100,0.0174,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,409750.0,0.0,19186.0,536903.0,,,,0,35,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,575000,1000,0.1739,0,0,0,ECS_EnTT,ECS (EnTT Tag),4,0,10000,805679.5,15401.5,43558.0,961511.5,,,,0,68,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,575000,1000,0.1739,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,545769.0,0.0,63301.0,997460.0,,,,0,43,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,575000,5000,0.8696,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,2,0,10000,744813.5,2900.5,81129.0,962418.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,600000,1000,0.1667,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,486958.0,0.0,34265.0,754637.0,,,,0,31,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,625000,100,0.016,0,0,0,ECS_EnTT,ECS (EnTT Tag),2,0,10000,772205.5,16025.5,30818.5,974240.5,,,,0,63,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,625000,1000,0.16,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,854026.0,0.0,20269.0,962042.0,,,,0,59,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,625000,1000,0.16,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),4,0,10000,652031.5,26137.5,99263.5,947699.5,,,,0,51,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,625000,5000,0.8,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,802398.0,0.0,28845.0,963305.0,,,,0,61,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,650000,100,0.0154,0,0,0,ECS_EnTT,ECS (EnTT Tag),4,0,10000,804668.0,22346.75,36048.5,959853.5,,,,0,60,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,650000,100,0.0154,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,535460.0,0.0,85222.0,1185448.0,,,,0,37,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,650000,1000,0.1538,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),4,0,10000,658684.5,12689.0,72994.5,954834.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,675000,100,0.0148,0,0,0,ECS_EnTT,ECS (EnTT Tag),1,0,10000,846803.0,0.0,34326.0,999554.0,,,,0,67,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,675000,100,0.0148,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,587439.0,0.0,78329.0,901697.0,,,,0,44,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,675000,1000,0.1481,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,2,0,10000,609135.0,26475.0,84205.0,911065.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,700000,100,0.0143,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,617887.5,4749.5,87461.5,869922.5,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,700000,100,0.0143,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,2,0,10000,588054.5,27777.5,71911.5,875768.0,,,,0,56,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,700000,1000,0.1429,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,5,0,10000,637745.0,11363.0,84922.0,938007.0,,,,0,51,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,725000,100,0.0138,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,666545.0,265.0,95537.5,949088.0,,,,0,46,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,725000,100,0.0138,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,583231.0,0.0,82337.0,898781.0,,,,0,42,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,725000,1000,0.1379,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,734629.0,0.0,37141.0,946012.0,,,,0,64,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,725000,1000,0.1379,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,637044.0,0.0,45747.0,864657.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,750000,100,0.0133,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),2,0,10000,716114.0,4920.0,113156.0,989078.5,,,,0,54,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,750000,100,0.0133,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,5,0,10000,682921.0,10820.0,106714.0,972632.0,,,,0,51,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,775000,1000,0.129,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,729329.0,0.0,36730.0,945621.0,,,,0,50,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,800000,100,0.0125,0,0,0,Manual_SoA_HotCold,Manual SoA hot/cold,1,0,10000,698370.0,0.0,38112.0,948776.0,,,,0,53,0
+VALID,hybrid_cycle,headroom_lo,dense_id,periodic,825000,100,0.0121,0,0,0,ECS_EnTT_RawPages,ECS (EnTT pool.raw pages),1,0,10000,751030.0,0.0,43052.0,967242.0,,,,0,50,0

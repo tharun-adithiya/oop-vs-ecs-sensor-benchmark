@@ -1,0 +1,11 @@
+{
+  "env": {
+    "ok": true,
+    "governor": "performance",
+    "paranoid": "1",
+    "sibling_busy_pct": 0.0,
+    "reasons": []
+  },
+  "reps": 3,
+  "live_baseline": true
+}

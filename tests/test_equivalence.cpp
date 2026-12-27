@@ -20,7 +20,10 @@ int main(int argc, char** argv) {
         "ECS_EnTT_FlagOnly",
         "ECS_EnTT_OwningGroup",
         "ECS_EnTT_ViewGet",
-        "ECS_EnTT_RegistryGet"
+        "ECS_EnTT_RegistryGet",
+        "ECS_EnTT_PoolEach",
+        "ECS_EnTT_ViewEach",
+        "ECS_EnTT_RawPages"
     };
 
     std::vector<uint32_t> sensor_counts = {10, 100, 1000, 10000};

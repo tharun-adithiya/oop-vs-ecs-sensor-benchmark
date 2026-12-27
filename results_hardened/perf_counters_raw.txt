@@ -1,0 +1,440 @@
+>>> OOP_Polymorphic ingest N=1000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:36 2026
+
+429318282,,cycles,57163194,61.00,,
+1182764926,,instructions,57173515,61.00,,
+53711504,,L1-dcache-load-misses,57585236,61.00,,
+301304,,l2_cache_req_stat.ls_rd_blk_c,58567868,62.00,,
+40412,,ls_dmnd_fills_from_sys.mem_io_local,59565289,63.00,,
+18677,,dTLB-load-misses,59569367,63.00,,
+186121171,,branches,58563930,62.00,,
+339158,,branch-misses,57560266,61.00,,
+>>> OOP_Encapsulated ingest N=1000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:36 2026
+
+383261602,,cycles,50976123,61.00,,
+1173045375,,instructions,51975516,62.00,,
+47615483,,L1-dcache-load-misses,52976155,63.00,,
+363092,,l2_cache_req_stat.ls_rd_blk_c,53541793,64.00,,
+41368,,ls_dmnd_fills_from_sys.mem_io_local,53541641,64.00,,
+6527,,dTLB-load-misses,52564046,62.00,,
+187141480,,branches,51565154,61.00,,
+274335,,branch-misses,50563937,60.00,,
+>>> Manual_SoA_HotCold ingest N=1000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:36 2026
+
+370803137,,cycles,50544081,62.00,,
+1177727399,,instructions,50801476,62.00,,
+42228280,,L1-dcache-load-misses,50803166,62.00,,
+131442,,l2_cache_req_stat.ls_rd_blk_c,50802084,62.00,,
+37852,,ls_dmnd_fills_from_sys.mem_io_local,50801523,62.00,,
+6336,,dTLB-load-misses,50254920,62.00,,
+187011761,,branches,49999048,61.00,,
+437446,,branch-misses,49998327,61.00,,
+>>> ECS_EnTT ingest N=1000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:37 2026
+
+554975928,,cycles,75393533,62.00,,
+1311337843,,instructions,75392169,62.00,,
+49912843,,L1-dcache-load-misses,75393854,62.00,,
+155110,,l2_cache_req_stat.ls_rd_blk_c,75393032,62.00,,
+37841,,ls_dmnd_fills_from_sys.mem_io_local,75391770,62.00,,
+8273,,dTLB-load-misses,74994966,62.00,,
+188003570,,branches,74999065,62.00,,
+365528,,branch-misses,74999626,62.00,,
+>>> OOP_Polymorphic ingest N=25000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:37 2026
+
+1205865071,,cycles,162298375,62.00,,
+1196249382,,instructions,162307294,62.00,,
+84029039,,L1-dcache-load-misses,162295753,62.00,,
+55801158,,l2_cache_req_stat.ls_rd_blk_c,163055234,62.00,,
+153425,,ls_dmnd_fills_from_sys.mem_io_local,164070049,62.00,,
+1949266,,dTLB-load-misses,164964515,63.00,,
+186726248,,branches,164149941,62.00,,
+6343032,,branch-misses,163140704,62.00,,
+>>> OOP_Encapsulated ingest N=25000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:37 2026
+
+945068431,,cycles,126766366,61.00,,
+1201840361,,instructions,126772449,61.00,,
+74080804,,L1-dcache-load-misses,127694198,62.00,,
+48082695,,l2_cache_req_stat.ls_rd_blk_c,128694707,62.00,,
+92691,,ls_dmnd_fills_from_sys.mem_io_local,129693937,63.00,,
+419815,,dTLB-load-misses,129072202,63.00,,
+181734203,,branches,128068690,62.00,,
+6471442,,branch-misses,127065791,62.00,,
+>>> Manual_SoA_HotCold ingest N=25000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:37 2026
+
+904122127,,cycles,120900947,61.00,,
+1189540494,,instructions,121549464,62.00,,
+72899877,,L1-dcache-load-misses,122557763,62.00,,
+43122617,,l2_cache_req_stat.ls_rd_blk_c,123562461,63.00,,
+114456,,ls_dmnd_fills_from_sys.mem_io_local,123909850,63.00,,
+25247,,dTLB-load-misses,123339925,62.00,,
+183930032,,branches,122336260,62.00,,
+6446257,,branch-misses,121341235,61.00,,
+>>> ECS_EnTT ingest N=25000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:37 2026
+
+1482291832,,cycles,200288967,62.00,,
+1342813439,,instructions,201142173,62.00,,
+90285787,,L1-dcache-load-misses,201135852,62.00,,
+52849686,,l2_cache_req_stat.ls_rd_blk_c,201118859,62.00,,
+113699,,ls_dmnd_fills_from_sys.mem_io_local,201117267,62.00,,
+32219,,dTLB-load-misses,200821728,62.00,,
+186787336,,branches,199969973,62.00,,
+6325786,,branch-misses,199975826,62.00,,
+>>> OOP_Polymorphic ingest N=250000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:38 2026
+
+2253083229,,cycles,305176669,62.00,,
+1745228439,,instructions,305167168,62.00,,
+94984902,,L1-dcache-load-misses,304979782,62.00,,
+80138503,,l2_cache_req_stat.ls_rd_blk_c,305126617,62.00,,
+1793873,,ls_dmnd_fills_from_sys.mem_io_local,305146054,62.00,,
+27497116,,dTLB-load-misses,305155218,62.00,,
+297542493,,branches,304967768,62.00,,
+12473421,,branch-misses,304960734,62.00,,
+>>> OOP_Encapsulated ingest N=250000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:38 2026
+
+1714482305,,cycles,230562429,62.00,,
+1682453102,,instructions,231333976,62.00,,
+84067987,,L1-dcache-load-misses,232329258,62.00,,
+69370041,,l2_cache_req_stat.ls_rd_blk_c,233327964,62.00,,
+914588,,ls_dmnd_fills_from_sys.mem_io_local,233543741,62.00,,
+22671348,,dTLB-load-misses,233195418,62.00,,
+277103236,,branches,232207291,62.00,,
+12905061,,branch-misses,231212138,62.00,,
+>>> Manual_SoA_HotCold ingest N=250000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:39 2026
+
+1553958912,,cycles,210600022,62.00,,
+1694103285,,instructions,210798762,62.00,,
+83312321,,L1-dcache-load-misses,210782651,62.00,,
+63104105,,l2_cache_req_stat.ls_rd_blk_c,210785078,62.00,,
+1037114,,ls_dmnd_fills_from_sys.mem_io_local,210812980,62.00,,
+18335078,,dTLB-load-misses,210176203,62.00,,
+273709076,,branches,209977900,62.00,,
+12692796,,branch-misses,209965544,62.00,,
+>>> ECS_EnTT ingest N=250000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:39 2026
+
+2574220043,,cycles,347753810,62.00,,
+1978315926,,instructions,347743596,62.00,,
+104918128,,L1-dcache-load-misses,347718316,62.00,,
+81359057,,l2_cache_req_stat.ls_rd_blk_c,348478834,62.00,,
+1209428,,ls_dmnd_fills_from_sys.mem_io_local,349491341,62.00,,
+24855623,,dTLB-load-misses,349969864,62.00,,
+294201493,,branches,349196911,62.00,,
+12684414,,branch-misses,348207303,62.00,,
+>>> ECS_EnTT_ViewGet ingest N=250000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:40 2026
+
+2645125750,,cycles,357084840,62.00,,
+1997832615,,instructions,357073325,62.00,,
+106079478,,L1-dcache-load-misses,357462588,62.00,,
+81523982,,l2_cache_req_stat.ls_rd_blk_c,358473805,62.00,,
+1421280,,ls_dmnd_fills_from_sys.mem_io_local,359484288,62.00,,
+25441471,,dTLB-load-misses,359619546,62.00,,
+295905704,,branches,358605607,62.00,,
+12625423,,branch-misses,357609711,62.00,,
+>>> ECS_EnTT_RegistryGet ingest N=250000 F=5000 samples=2000
+# started on Thu Dec 24 08:32:40 2026
+
+3027551572,,cycles,410007542,62.00,,
+2487560169,,instructions,409994063,62.00,,
+105647044,,L1-dcache-load-misses,410005054,62.00,,
+81895214,,l2_cache_req_stat.ls_rd_blk_c,410009954,62.00,,
+1529456,,ls_dmnd_fills_from_sys.mem_io_local,410089672,62.00,,
+24786809,,dTLB-load-misses,409982811,62.00,,
+364790904,,branches,409989449,62.00,,
+12668394,,branch-misses,409916425,62.00,,
+>>> OOP_Polymorphic fusion N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:41 2026
+
+4820104611,,cycles,651933946,62.00,,
+5115459851,,instructions,651940522,62.00,,
+310598299,,L1-dcache-load-misses,652765937,62.00,,
+115879606,,l2_cache_req_stat.ls_rd_blk_c,653692907,62.00,,
+7369006,,ls_dmnd_fills_from_sys.mem_io_local,654679087,62.00,,
+24514481,,dTLB-load-misses,654042272,62.00,,
+908546779,,branches,653022208,62.00,,
+5207562,,branch-misses,652058346,62.00,,
+>>> OOP_Encapsulated fusion N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:42 2026
+
+6131963603,,cycles,830814407,62.00,,
+4843787565,,instructions,831138798,62.00,,
+407506308,,L1-dcache-load-misses,831104051,62.00,,
+204106930,,l2_cache_req_stat.ls_rd_blk_c,831043695,62.00,,
+23059312,,ls_dmnd_fills_from_sys.mem_io_local,831065678,62.00,,
+21896141,,dTLB-load-misses,830224666,62.00,,
+888829568,,branches,829832585,62.00,,
+5321641,,branch-misses,829857535,62.00,,
+>>> Manual_SoA_HotCold fusion N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:43 2026
+
+1365951477,,cycles,185188688,61.00,,
+4800441195,,instructions,186211979,62.00,,
+146830267,,L1-dcache-load-misses,187277661,62.00,,
+10597068,,l2_cache_req_stat.ls_rd_blk_c,188133758,62.00,,
+953743,,ls_dmnd_fills_from_sys.mem_io_local,188119310,62.00,,
+5224099,,dTLB-load-misses,187903560,62.00,,
+886940542,,branches,186899954,62.00,,
+4858560,,branch-misses,185825470,62.00,,
+>>> ECS_EnTT fusion N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:44 2026
+
+2232461292,,cycles,303618788,62.00,,
+6787327507,,instructions,303607840,62.00,,
+153777779,,L1-dcache-load-misses,303617635,62.00,,
+14896745,,l2_cache_req_stat.ls_rd_blk_c,303594881,62.00,,
+1166434,,ls_dmnd_fills_from_sys.mem_io_local,303990806,62.00,,
+6916805,,dTLB-load-misses,304957255,62.00,,
+905730932,,branches,304967728,62.00,,
+5176475,,branch-misses,304567222,62.00,,
+>>> OOP_Encapsulated fusion N=2000000 F=5000 samples=200
+# started on Thu Dec 24 08:32:44 2026
+
+30500575514,,cycles,4130379589,62.00,,
+11451201921,,instructions,4130772270,62.00,,
+745834302,,L1-dcache-load-misses,4132032610,62.00,,
+683733014,,l2_cache_req_stat.ls_rd_blk_c,4132010208,62.00,,
+89660362,,ls_dmnd_fills_from_sys.mem_io_local,4131965834,62.00,,
+35685729,,dTLB-load-misses,4131304674,62.00,,
+2106978934,,branches,4130759855,62.00,,
+30884333,,branch-misses,4129732045,62.00,,
+>>> Manual_SoA_HotCold fusion N=2000000 F=5000 samples=200
+# started on Thu Dec 24 08:32:51 2026
+
+9841035820,,cycles,1332568357,62.00,,
+11399303796,,instructions,1332774116,62.00,,
+300955641,,L1-dcache-load-misses,1332877116,62.00,,
+19188764,,l2_cache_req_stat.ls_rd_blk_c,1333429401,62.00,,
+9219779,,ls_dmnd_fills_from_sys.mem_io_local,1334124882,62.00,,
+9202789,,dTLB-load-misses,1334856887,62.00,,
+2071992852,,branches,1334551825,62.00,,
+29044227,,branch-misses,1333419431,62.00,,
+>>> ECS_EnTT fusion N=2000000 F=5000 samples=200
+# started on Thu Dec 24 08:32:53 2026
+
+10156408523,,cycles,1374818379,62.00,,
+14858795540,,instructions,1375740755,62.00,,
+309987571,,L1-dcache-load-misses,1375904217,62.00,,
+18967577,,l2_cache_req_stat.ls_rd_blk_c,1375634988,62.00,,
+7994041,,ls_dmnd_fills_from_sys.mem_io_local,1375840647,62.00,,
+9741328,,dTLB-load-misses,1375660346,62.00,,
+2007426072,,branches,1374953757,62.00,,
+27319460,,branch-misses,1374701226,62.00,,
+>>> OOP_Polymorphic branch N=1000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:55 2026
+
+102882648,,cycles,13300625,59.00,,
+192051677,,instructions,13300243,59.00,,
+9843502,,L1-dcache-load-misses,13299633,59.00,,
+82772,,l2_cache_req_stat.ls_rd_blk_c,13630442,61.00,,
+36634,,ls_dmnd_fills_from_sys.mem_io_local,14629887,65.00,,
+4363,,dTLB-load-misses,14997686,67.00,,
+32863516,,branches,14668139,65.00,,
+974674,,branch-misses,13669195,61.00,,
+>>> OOP_Encapsulated branch N=1000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:55 2026
+
+91834757,,cycles,10919729,54.00,,
+194850944,,instructions,11598432,58.00,,
+8798059,,L1-dcache-load-misses,12589331,63.00,,
+113094,,l2_cache_req_stat.ls_rd_blk_c,13589376,68.00,,
+25024,,ls_dmnd_fills_from_sys.mem_io_local,13910147,69.00,,
+5076,,dTLB-load-misses,13311533,66.00,,
+32621383,,branches,12311688,61.00,,
+994141,,branch-misses,11320309,56.00,,
+>>> Manual_SoA_HotCold branch N=1000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:55 2026
+
+93052180,,cycles,11177522,55.00,,
+196991102,,instructions,11541105,57.00,,
+6807090,,L1-dcache-load-misses,12539998,62.00,,
+74318,,l2_cache_req_stat.ls_rd_blk_c,13543019,67.00,,
+28560,,ls_dmnd_fills_from_sys.mem_io_local,14177839,70.00,,
+5853,,dTLB-load-misses,13632396,67.00,,
+32519786,,branches,12632580,62.00,,
+1051302,,branch-misses,11635731,57.00,,
+>>> ECS_EnTT branch N=1000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:56 2026
+
+149342395,,cycles,20366104,62.00,,
+230042245,,instructions,20375181,62.00,,
+8498919,,L1-dcache-load-misses,20376153,62.00,,
+83880,,l2_cache_req_stat.ls_rd_blk_c,20375943,62.00,,
+36257,,ls_dmnd_fills_from_sys.mem_io_local,20378098,62.00,,
+5765,,dTLB-load-misses,20008605,61.00,,
+34825166,,branches,19997784,61.00,,
+980150,,branch-misses,19996612,61.00,,
+>>> OOP_Polymorphic branch N=10000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:56 2026
+
+569637951,,cycles,75526011,61.00,,
+518475117,,instructions,76528031,61.00,,
+28530493,,L1-dcache-load-misses,77535312,62.00,,
+6986532,,l2_cache_req_stat.ls_rd_blk_c,78482890,63.00,,
+51223,,ls_dmnd_fills_from_sys.mem_io_local,78478751,63.00,,
+21304,,dTLB-load-misses,77930119,63.00,,
+115553463,,branches,76923681,62.00,,
+10547404,,branch-misses,75927205,61.00,,
+>>> OOP_Encapsulated branch N=10000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:56 2026
+
+547751232,,cycles,73695950,62.00,,
+507879169,,instructions,73703672,62.00,,
+25039705,,L1-dcache-load-misses,73703285,62.00,,
+17304791,,l2_cache_req_stat.ls_rd_blk_c,73700398,62.00,,
+34067,,ls_dmnd_fills_from_sys.mem_io_local,74157937,62.00,,
+11005,,dTLB-load-misses,74988031,63.00,,
+114851048,,branches,74990508,63.00,,
+10581141,,branch-misses,74526359,62.00,,
+>>> Manual_SoA_HotCold branch N=10000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:56 2026
+
+473569120,,cycles,63618602,61.00,,
+507698620,,instructions,63617978,61.00,,
+14428273,,L1-dcache-load-misses,63618062,61.00,,
+3434328,,l2_cache_req_stat.ls_rd_blk_c,63613542,61.00,,
+45278,,ls_dmnd_fills_from_sys.mem_io_local,64198360,62.00,,
+9431,,dTLB-load-misses,64994678,63.00,,
+114328006,,branches,64995493,63.00,,
+10585792,,branch-misses,64410345,62.00,,
+>>> ECS_EnTT branch N=10000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:56 2026
+
+648663292,,cycles,86544227,61.00,,
+659204198,,instructions,86946327,61.00,,
+18091752,,L1-dcache-load-misses,87945656,62.00,,
+4794694,,l2_cache_req_stat.ls_rd_blk_c,88947161,63.00,,
+43937,,ls_dmnd_fills_from_sys.mem_io_local,89540619,63.00,,
+9570,,dTLB-load-misses,88594581,63.00,,
+134816267,,branches,87593796,62.00,,
+10384992,,branch-misses,86599053,61.00,,
+>>> OOP_Polymorphic branch N=50000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:56 2026
+
+2127655239,,cycles,287286090,62.00,,
+2000117244,,instructions,287524863,62.00,,
+97609522,,L1-dcache-load-misses,287534243,62.00,,
+12360971,,l2_cache_req_stat.ls_rd_blk_c,288226990,62.00,,
+186239,,ls_dmnd_fills_from_sys.mem_io_local,288990318,62.00,,
+4997359,,dTLB-load-misses,289735941,62.00,,
+483366017,,branches,289029239,62.00,,
+40051286,,branch-misses,288039636,62.00,,
+>>> OOP_Encapsulated branch N=50000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:57 2026
+
+2067020970,,cycles,280336969,62.00,,
+1947094227,,instructions,280324229,62.00,,
+88817193,,L1-dcache-load-misses,280313741,62.00,,
+31945044,,l2_cache_req_stat.ls_rd_blk_c,280354991,62.00,,
+121269,,ls_dmnd_fills_from_sys.mem_io_local,280372124,62.00,,
+4459964,,dTLB-load-misses,279987461,62.00,,
+481839367,,branches,279945843,62.00,,
+39966098,,branch-misses,279941012,62.00,,
+>>> Manual_SoA_HotCold branch N=50000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:57 2026
+
+1753531878,,cycles,236308123,62.00,,
+1945869673,,instructions,236629558,62.00,,
+37113787,,L1-dcache-load-misses,237616275,62.00,,
+7492393,,l2_cache_req_stat.ls_rd_blk_c,238613608,62.00,,
+189496,,ls_dmnd_fills_from_sys.mem_io_local,239273265,62.00,,
+51938,,dTLB-load-misses,238604211,62.00,,
+479341045,,branches,237631534,62.00,,
+39915500,,branch-misses,236643976,62.00,,
+>>> ECS_EnTT branch N=50000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:58 2026
+
+2345255745,,cycles,316144638,62.00,,
+2584141968,,instructions,316154879,62.00,,
+41204050,,L1-dcache-load-misses,317124894,62.00,,
+10532034,,l2_cache_req_stat.ls_rd_blk_c,318106750,62.00,,
+208997,,ls_dmnd_fills_from_sys.mem_io_local,319126443,62.00,,
+49823,,dTLB-load-misses,319019954,62.00,,
+581829939,,branches,318032778,62.00,,
+40238953,,branch-misses,316995769,62.00,,
+>>> OOP_Polymorphic branch N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:32:58 2026
+
+12263321055,,cycles,1660589902,62.00,,
+9399028600,,instructions,1661868263,62.00,,
+442921799,,L1-dcache-load-misses,1661928707,62.00,,
+28223429,,l2_cache_req_stat.ls_rd_blk_c,1661894386,62.00,,
+17884806,,ls_dmnd_fills_from_sys.mem_io_local,1661674298,62.00,,
+24567520,,dTLB-load-misses,1660865941,62.00,,
+2323624991,,branches,1659839708,62.00,,
+159531975,,branch-misses,1659673850,62.00,,
+>>> OOP_Encapsulated branch N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:33:01 2026
+
+12936726699,,cycles,1750606474,62.00,,
+9030336635,,instructions,1751489810,62.00,,
+407445223,,L1-dcache-load-misses,1752409661,62.00,,
+122879514,,l2_cache_req_stat.ls_rd_blk_c,1753791615,62.00,,
+22180942,,ls_dmnd_fills_from_sys.mem_io_local,1753909215,62.00,,
+21803979,,dTLB-load-misses,1753123633,62.00,,
+2309434395,,branches,1751789429,62.00,,
+159433216,,branch-misses,1750854898,62.00,,
+>>> Manual_SoA_HotCold branch N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:33:04 2026
+
+7400139908,,cycles,1001634277,62.00,,
+9054176855,,instructions,1001803443,62.00,,
+148608435,,L1-dcache-load-misses,1002754903,62.00,,
+10841722,,l2_cache_req_stat.ls_rd_blk_c,1003769928,62.00,,
+1235146,,ls_dmnd_fills_from_sys.mem_io_local,1004592172,62.00,,
+5398793,,dTLB-load-misses,1003814580,62.00,,
+2303406297,,branches,1002823941,62.00,,
+159107561,,branch-misses,1001829366,62.00,,
+>>> ECS_EnTT branch N=250000 F=5000 samples=1000
+# started on Thu Dec 24 08:33:05 2026
+
+9704340615,,cycles,1315159081,62.00,,
+12256631281,,instructions,1315094062,62.00,,
+154110401,,L1-dcache-load-misses,1314968376,62.00,,
+14717843,,l2_cache_req_stat.ls_rd_blk_c,1314975887,62.00,,
+1416976,,ls_dmnd_fills_from_sys.mem_io_local,1314949398,62.00,,
+7063612,,dTLB-load-misses,1314733012,62.00,,
+2832742906,,branches,1314787541,62.00,,
+159938246,,branch-misses,1314967163,62.00,,
+>>> OOP_Encapsulated branch N=2000000 F=5000 samples=200
+# started on Thu Dec 24 08:33:07 2026
+
+43925623064,,cycles,5948464905,62.00,,
+18850142634,,instructions,5948505867,62.00,,
+749837662,,L1-dcache-load-misses,5948521946,62.00,,
+469570434,,l2_cache_req_stat.ls_rd_blk_c,5949235042,62.00,,
+231142100,,ls_dmnd_fills_from_sys.mem_io_local,5949172956,62.00,,
+17272538,,dTLB-load-misses,5949639085,62.00,,
+4560605438,,branches,5949199847,62.00,,
+272788922,,branch-misses,5948965227,62.00,,
+>>> Manual_SoA_HotCold branch N=2000000 F=5000 samples=200
+# started on Thu Dec 24 08:33:17 2026
+
+14413584559,,cycles,1953992752,62.00,,
+18698167667,,instructions,1954051050,62.00,,
+298345169,,L1-dcache-load-misses,1953787141,62.00,,
+18877035,,l2_cache_req_stat.ls_rd_blk_c,1953944045,62.00,,
+8399249,,ls_dmnd_fills_from_sys.mem_io_local,1954219224,62.00,,
+9037639,,dTLB-load-misses,1954695342,62.00,,
+4524312894,,branches,1954781089,62.00,,
+270741387,,branch-misses,1954625067,62.00,,
+>>> ECS_EnTT branch N=2000000 F=5000 samples=200
+# started on Thu Dec 24 08:33:20 2026
+
+14602569431,,cycles,1976895781,62.00,,
+20376702757,,instructions,1977047297,62.00,,
+311035252,,L1-dcache-load-misses,1977234397,62.00,,
+17773270,,l2_cache_req_stat.ls_rd_blk_c,1978166872,62.00,,
+7234075,,ls_dmnd_fills_from_sys.mem_io_local,1979014092,62.00,,
+9623749,,dTLB-load-misses,1979842212,62.00,,
+4211873010,,branches,1978748600,62.00,,
+154903631,,branch-misses,1977576634,62.00,,
