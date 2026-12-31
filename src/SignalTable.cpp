@@ -107,6 +107,29 @@ SignalTable SignalTable::from_yaml(const std::string& yaml_path) {
     return tbl;
 }
 
+SignalTable SignalTable::replicate(const SignalTable& base, uint32_t copies) {
+    constexpr uint32_t kMaxExtendedId = 0x1FFFFFFFu;
+    if (base.empty() || copies == 0 || copies > (kMaxExtendedId + 1u) / kReplicaIdStride) {
+        throw std::runtime_error("SignalTable: cannot replicate (empty table or bad copy count)");
+    }
+    SignalTable tbl;
+    tbl.mode_ = copies == 1 ? base.mode_ : IdMappingMode::Sparse;
+    tbl.entries_.reserve(static_cast<std::size_t>(base.size()) * copies);
+    for (uint32_t k = 0; k < copies; ++k) {
+        for (const SignalEntry& source : base.entries_) {
+            if (source.can_id >= kReplicaIdStride) {
+                throw std::runtime_error("SignalTable: replicate needs 11-bit base IDs");
+            }
+            SignalEntry e = source;
+            e.can_id    += k * kReplicaIdStride;
+            e.dense_idx += k * base.size();
+            tbl.entries_.push_back(e);
+        }
+    }
+    tbl.build_index();
+    return tbl;
+}
+
 SignalTable SignalTable::make_synthetic(
     uint32_t num_channels,
     IdMappingMode mode,

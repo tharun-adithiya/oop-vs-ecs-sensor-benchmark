@@ -40,6 +40,13 @@ public:
     SignalTable() = default;
 
     static SignalTable from_yaml(const std::string& yaml_path);
+    /// CAN ID distance between two copies made by replicate().
+    static constexpr uint32_t kReplicaIdStride = 0x800u;
+
+    /// R copies of base (11-bit IDs): copy k has CAN ID id + k * kReplicaIdStride
+    /// (29-bit IDs from copy 1 on) and dense index k * base.size() + i.
+    static SignalTable replicate(const SignalTable& base, uint32_t copies);
+
     static SignalTable make_synthetic(
         uint32_t num_channels,
         IdMappingMode mode = IdMappingMode::Dense,
