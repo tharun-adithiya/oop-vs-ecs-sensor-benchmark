@@ -89,12 +89,12 @@ uint32_t ReplicatedTrace::copies_sharing_shift() const noexcept {
     return extra >= windows ? copies() : 2 * extra;
 }
 
-void ReplicatedTrace::fill_window(uint64_t index, std::vector<CanFrame>& out) const {
+void ReplicatedTrace::fill_window(uint64_t content, uint64_t time, std::vector<CanFrame>& out) const {
     out.clear();
     const std::size_t windows = windows_per_pass();
-    const uint64_t window_start = start_ns_ + index * kTraceWindowNs;
+    const uint64_t window_start = start_ns_ + time * kTraceWindowNs;
     for (uint32_t k = 0; k < copies(); ++k) {
-        const std::size_t source = (index + shifts_[k]) % windows;
+        const std::size_t source = (content + shifts_[k]) % windows;
         for (std::size_t i = window_begin_[source]; i < window_begin_[source + 1]; ++i) {
             CanFrame frame = base_[i];
             frame.can_id += k * SignalTable::kReplicaIdStride;
@@ -103,7 +103,7 @@ void ReplicatedTrace::fill_window(uint64_t index, std::vector<CanFrame>& out) co
         }
     }
     if (order_ == WindowOrder::Shuffled) {
-        uint64_t state = seed_ ^ (index * 0xd1342543de82ef95ULL);
+        uint64_t state = seed_ ^ (content * 0xd1342543de82ef95ULL);
         shuffle(out.data(), out.size(), state);
     } else if (!std::is_sorted(out.begin(), out.end(), time_then_id)) {
         std::sort(out.begin(), out.end(), time_then_id);

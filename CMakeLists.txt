@@ -145,7 +145,9 @@ if(BUILD_TESTING)
     target_compile_options(test_replicated_trace PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME replicated_trace_check COMMAND test_replicated_trace)
     add_test(NAME replicated_equivalence_check COMMAND test_replicated_trace equivalence)
-    set_tests_properties(replicated_trace_check replicated_equivalence_check PROPERTIES LABELS "correctness")
+    add_test(NAME replicated_large_check COMMAND test_replicated_trace large)
+    set_tests_properties(replicated_trace_check replicated_equivalence_check replicated_large_check
+        PROPERTIES LABELS "correctness")
 
     # Python check of the committed trace; skipped when python3 or PyYAML is missing.
     find_package(Python3 COMPONENTS Interpreter QUIET)

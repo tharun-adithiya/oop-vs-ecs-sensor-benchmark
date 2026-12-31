@@ -1,6 +1,7 @@
 // Replicated replay of traces/ego_clean.candump.
 //   test_replicated_trace               structure: R = 1 equals plain replay, IDs, time, orders
 //   test_replicated_trace equivalence   all pipelines agree on every window at R = 10
+//   test_replicated_trace large         two pipelines agree over 50 windows at R = 1000
 #include "bench/ReplicatedTrace.hpp"
 #include "bench/Verification.hpp"
 
@@ -36,7 +37,7 @@ void structure(const bench::SignalTable& base) {
     // R = 1 must be the plain replay, frame for frame, over two passes.
     bench::TraceReplay plain(kTrace, base);
     bench::ReplayPass pass = plain.make_pass();
-    bench::ReplicatedTrace one(kTrace, base, 1, bench::WindowOrder::TimeSorted);
+    bench::ReplicatedTrace one(kTrace, base, 1, bench::WindowOrder::SortedById);
     check(one.windows_per_pass() == plain.ticks_per_pass(), "R=1 window count");
     check(same_frames(one.priming(), plain.priming()), "R=1 priming");
     std::vector<bench::CanFrame> window;
@@ -53,7 +54,7 @@ void structure(const bench::SignalTable& base) {
 
     // R = 10: unique IDs, monotonic time, and the two orders hold the same frames.
     constexpr uint32_t R = 10;
-    bench::ReplicatedTrace sorted(kTrace, base, R, bench::WindowOrder::TimeSorted);
+    bench::ReplicatedTrace sorted(kTrace, base, R, bench::WindowOrder::SortedById);
     bench::ReplicatedTrace shuffled(kTrace, base, R, bench::WindowOrder::Shuffled);
     const uint32_t n = sorted.table().size();
     check(n == R * base.size(), "R=10 channel count");
@@ -94,7 +95,7 @@ void structure(const bench::SignalTable& base) {
         ascending_shuffled += bench::measure_access_pattern(b, shuffled.table()).ascending_share;
         last_end = end;
     }
-    check(ascending_sorted / (windows + 100) > 0.99, "time_sorted should ascend");
+    check(ascending_sorted / (windows + 100) > 0.99, "sorted_by_id should ascend");
     check(ascending_shuffled / (windows + 100) < 0.6, "shuffled should not ascend");
 
     // Same arguments give the same window.
@@ -104,7 +105,7 @@ void structure(const bench::SignalTable& base) {
     check(same_frames(a, b), "not deterministic");
 
     // More copies than windows: shifts repeat and are counted.
-    bench::ReplicatedTrace many(kTrace, base, 6001, bench::WindowOrder::TimeSorted);
+    bench::ReplicatedTrace many(kTrace, base, 6001, bench::WindowOrder::SortedById);
     check(many.copies_sharing_shift() == 2 && many.shift(6000) == many.shift(0), "shared shift count");
 }
 
@@ -149,11 +150,43 @@ void equivalence(const bench::SignalTable& base) {
                 trace.table().size());
 }
 
+void large(const bench::SignalTable& base) {
+    bench::ReplicatedTrace trace(kTrace, base, 1000, bench::WindowOrder::Shuffled);
+    const uint32_t n = trace.table().size();
+    auto a = bench::make_pipeline_by_name("Manual_SoA_HotCold");
+    auto b = bench::make_pipeline_by_name("ECS_EnTT");
+    bench::LookupCheck lookups;
+    bench::check_lookups(trace.priming(), trace.table(), n, lookups);
+    for (auto* pipe : {a.get(), b.get()}) {
+        pipe->init_with_table(trace.table());
+        pipe->process_batch(trace.priming());
+    }
+    std::vector<bench::CanFrame> window;
+    window.reserve(trace.max_window_frames());
+    for (uint64_t w = 0; w < 50; ++w) {
+        trace.fill_window(w, window);
+        bench::check_lookups(window, trace.table(), n, lookups);
+        bench::run_replay_tick(*a, window, trace.window_end_ns(w));
+        bench::run_replay_tick(*b, window, trace.window_end_ns(w));
+        check(bench::pipeline_state_hash(*a, n) == bench::pipeline_state_hash(*b, n), "R=1000 state differs");
+    }
+    check(n == 36000 && lookups.misses == 0 && lookups.out_of_range == 0, "R=1000 lookups");
+
+    // The check itself must see a miss and an index outside the channel range.
+    std::vector<bench::CanFrame> bad(1, window.front());
+    bad[0].can_id = 0x7FF;
+    bench::LookupCheck seen;
+    bench::check_lookups(bad, trace.table(), n, seen);
+    bench::check_lookups(window, trace.table(), n / 2, seen);
+    check(seen.misses == 1 && seen.out_of_range > 0, "lookup check does not detect faults");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const auto base = bench::SignalTable::from_yaml(BENCH_SOURCE_DIR "/config/signals_ego.yaml");
     if (argc > 1 && std::strcmp(argv[1], "equivalence") == 0) equivalence(base);
+    else if (argc > 1 && std::strcmp(argv[1], "large") == 0) large(base);
     else structure(base);
     if (failures == 0) std::printf("ok\n");
     return failures == 0 ? 0 : 1;
