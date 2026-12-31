@@ -55,6 +55,7 @@ add_library(sensor_core STATIC
     src/Verification.cpp
     src/Metrics.cpp
     src/PmuRoi.cpp
+    src/TraceReplay.cpp
 )
 
 target_include_directories(sensor_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

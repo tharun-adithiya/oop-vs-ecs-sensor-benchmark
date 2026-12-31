@@ -1,4 +1,5 @@
 // Round trip: physical value -> encode_raw -> candump text -> loader -> SignalTable decode.
+#include "bench/Sha256.hpp"
 #include "bench/SignalCodec.hpp"
 #include "bench/SignalTable.hpp"
 
@@ -61,6 +62,14 @@ int main() {
     bool low = false, high = false;
     if (bench::encode_raw(-1e9, 0.01, 0.0, &low) != 0 || bench::encode_raw(1e9, 0.01, 0.0, &high) != 0xFFFE || !low || !high) {
         std::printf("[FAIL] clamping\n");
+        return 1;
+    }
+    // FIPS 180-4 known answers for the hash written to the replay metadata.
+    if (bench::sha256_hex("") != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" ||
+        bench::sha256_hex("abc") != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" ||
+        bench::sha256_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") !=
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1") {
+        std::printf("[FAIL] sha256\n");
         return 1;
     }
     std::printf("round trip ok: %zu signals, %zu values\n", signals.size(), sent.size());
