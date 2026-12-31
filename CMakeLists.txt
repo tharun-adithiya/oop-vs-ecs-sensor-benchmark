@@ -131,6 +131,28 @@ if(BUILD_TESTING)
     add_test(NAME trace_window_check COMMAND test_trace_window)
     set_tests_properties(trace_window_check PROPERTIES LABELS "correctness")
 
+    add_executable(test_trace_equivalence tests/test_trace_equivalence.cpp)
+    target_link_libraries(test_trace_equivalence PRIVATE sensor_core)
+    target_compile_definitions(test_trace_equivalence PRIVATE BENCH_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(test_trace_equivalence PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME trace_equivalence_check COMMAND test_trace_equivalence)
+    set_tests_properties(trace_equivalence_check PROPERTIES LABELS "correctness")
+
+    # Python check of the committed trace; skipped when python3 or PyYAML is missing.
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    set(SLB_YAML_IMPORT_RC 1)
+    if(Python3_Interpreter_FOUND)
+        execute_process(COMMAND ${Python3_EXECUTABLE} -c "import yaml"
+            RESULT_VARIABLE SLB_YAML_IMPORT_RC OUTPUT_QUIET ERROR_QUIET)
+    endif()
+    if(SLB_YAML_IMPORT_RC EQUAL 0)
+        add_test(NAME trace_file_check
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_trace_file.py)
+        set_tests_properties(trace_file_check PROPERTIES LABELS "correctness")
+    else()
+        message(STATUS "Skipping trace_file_check: python3 with PyYAML not found")
+    endif()
+
     add_test(
         NAME quick_perf_smoke
         COMMAND sensor_bench --quick --mode regime --out ${CMAKE_CURRENT_BINARY_DIR}/quick_smoke.csv

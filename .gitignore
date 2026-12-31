@@ -5,6 +5,7 @@ sim/build/
 cmake-build-*/
 data/
 data-*/
+!tests/data/
 CMakeFiles/
 CMakeCache.txt
 compile_commands.json

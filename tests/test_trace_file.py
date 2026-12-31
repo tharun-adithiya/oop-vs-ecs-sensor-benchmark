@@ -47,6 +47,12 @@ for cid, s in signals.items():
     check(set(by_id[cid]) == expected, f"{s['name']}: sample times differ from period, phase and dropout")
     check({t: r for t, r in by_id[cid].items() if r == 0xFFFF} == faults, f"{s['name']}: unexpected 0xFFFF values")
 
+fixture = ROOT / "tests/data/mini_trace.candump"
+if len(sys.argv) == 1:
+    lines = [l for l in trace_path.read_text().splitlines()
+             if 1030.5 <= float(l[1:l.index(")")]) < 1032.0]
+    check(fixture.read_text().splitlines() == lines, "mini_trace.candump is not the 1030.5-1032.0 s slice of the trace")
+
 for e in errors:
     print("[FAIL]", e)
 print(f"{trace_path.name}: {len(frames)} frames, {len(signals)} signals, {'FAILED' if errors else 'ok'}")
