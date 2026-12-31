@@ -48,3 +48,59 @@ taskset -c 3 ./build/sensor_bench --mode trace_replay --trace traces/ego_run1.ca
 - The branch kernel marks data older than 1 ms as stale, so every channel is stale on every tick. It sets the same flag bit as the fusion tick, so the 250 ms timeout has no visible effect in the flags.
 - `peak_value` never decays: after the 0xFFFF frame `wheel_speed_fl` keeps taking the spike branch (on every second window), and peaks carry into later passes.
 - At 36 channels, timings are not a layout result, and one window costs less than the timer can resolve. Larger channel counts (Phase 2B) are needed.
+
+## Phase 2B: the trace replicated to larger channel counts
+
+Everything here is **multiplexed, not simulated**: more channels are made by repeating one 36-signal recording, not by simulating more sensors.
+
+### Trace used
+- `traces/ego_clean.candump`: recorded with `sim/record_trace.sh --no-faults`, 88,800 frames, 3,640,800 bytes.
+- sha256 `b62b4e70f40b3970ed28f78cd16ad320ba69e297144b1120e41c001870cd50a4`
+- `traces/ego_run1.candump` (with the injected faults) appears only as the `sim_single` reference row at N = 36.
+
+### Replication
+- N = 36 x R channels, R in {1, 10, 100, 1000, 3500, 7000}. Windows are built one at a time and never stored.
+- Copy k uses CAN ID `base + k * 0x800` (29-bit IDs from copy 1) and dense index `k * 36 + i`.
+- Copy k is shifted in time by `perm[k mod 6000]` windows, where `perm` is a seeded permutation of the window indices with `perm[0] = 0`. At R = 7000, 2,000 copies share their shift with another copy.
+
+### Order inside a window
+- All frames of a window share one timestamp, so no order is a time order.
+- `shuffled` (seeded) is the headline result.
+- `sorted_by_id` visits channels in ascending order. It is a best case sequential scan.
+
+### Matched synthetic baseline (`synthetic_matched`)
+- Same CAN IDs, periods, tick, window count and start window rule. Frames per window equal the replicated mean at the same R. Phase 1 value encoding and generator.
+- The values differ, so the branch fractions differ. They are reported for both origins in every run (`br_*` columns).
+- Synthetic frames are spread through the window, so a few are under 1 ms old at the tick. Trace frames never are.
+
+### What is timed
+- A tick is ingest, fusion (timeout 250 ms) and branch tick. Phase 1 used a 1 ms timeout, and its `hybrid_cycle` has no branch tick. Compare only rankings and ratios, and do not set `hybrid` here against `hybrid_cycle`.
+- R = 1: one sample is one pass (6,000 windows), `hybrid` only.
+- R >= 10: one sample is one window. `hybrid`, `ingest_only`, `fusion_tick_only` and `branch_heavy` are separate runs, with the other stages run untimed between samples.
+- `per_window_ns` is on every row. `p50_ns`, `iqr_ns` and `p99_ns` are per sample.
+- Branch fractions and access order come from an untimed replay of the timed windows (at most 6,000).
+- An untimed pre-check counts lookup misses and out-of-range channel indices over one pass. The run aborts if either is not 0.
+
+### Start windows
+- Launch j (from 0) starts at window `floor(j * 6000 / launches)`, applied after the warm-up (6,000 windows for R <= 1000, otherwise 1,000).
+- For R >= 3500 the 5 launches take 1,200 samples each, so together they cover all 6,000 windows.
+
+### Run tiers
+| R | N | launches x samples | rows | p99 | rough time |
+|---|---|---|---|---|---|
+| 1 | 36 | 10 x 10,000 passes | hybrid (incl. `sim_single`) | yes | 63 min |
+| 10, 100 | 360, 3,600 | 10 x 10,000 | 4 stages | yes | 7 min |
+| 1000 | 36,000 | 10 x 10,000 | 4 stages | yes | 80 min |
+| 3500 | 126,000 | 5 x 1,200 | 4 stages | no | 25 min |
+| 7000 | 252,000 | 5 x 1,200 | 4 stages | no | 55 min |
+
+The times (about 4 h in total) are estimates from prototype window costs, not measurements with this runner.
+
+```
+python3 scripts/run_trace_scale.py          # all tiers, output in results_phase2/
+```
+
+### Limitations
+- One CAN bus carries at most about 80 frames per 10 ms, so even R = 10 (148 frames per window) is more than one bus. Read larger R as aggregated or fleet traffic.
+- Copies differ only by their time shift, so every copy has the same vehicle dynamics.
+- The 250 ms timeout differs from Phase 1 (1 ms).
