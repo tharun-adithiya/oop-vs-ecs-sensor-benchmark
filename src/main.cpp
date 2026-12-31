@@ -2,13 +2,19 @@
 #include "bench/IFrameSource.hpp"
 #include "bench/Metrics.hpp"
 #include "bench/PmuRoi.hpp"
+#include "bench/Sha256.hpp"
 #include "bench/SignalTable.hpp"
 #include "bench/SyntheticSource.hpp"
+#include "bench/TraceReplay.hpp"
 #include "bench/Verification.hpp"
+
+#include <yaml-cpp/yaml.h>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
@@ -69,6 +75,11 @@ struct CliConfig {
     uint32_t    single_sensors  = 25'000;
     uint32_t    single_frames   = 20'000;
     std::string raw_cli;
+    // --mode trace_replay
+    std::string trace_path;
+    std::string signals_path    = "config/signals_ego.yaml";
+    uint32_t    frames_per_tick = 0;  // 0 = 10 ms windows of trace time
+    uint32_t    warmup_passes   = 1;
 };
 
 std::vector<std::string> split_csv_arg(const std::string& s) {
@@ -1023,6 +1034,157 @@ int run_pmu_roi_suite(const CliConfig& cfg, std::ostream& out) {
     return 0;
 }
 
+void print_branch_stats(const char* label, const bench::PassBranchStats& s) {
+    const auto& m = s.mean;
+    std::fprintf(stderr, "branch fractions %-10s high>450 %.4f  low<50 %.4f  mid %.4f  spike %.4f  stale %.4f\n",
+                 label, m.high_frac, m.low_frac, m.mid_frac, m.spike_frac, m.stale_frac);
+}
+
+/// Signals grouped by the value branch they spend most ticks in, plus spike and timeout shares.
+void print_signal_breakdown(const bench::PassBranchStats& s, const std::vector<std::string>& names) {
+    std::string low, mid, high, spike, old;
+    auto add = [](std::string& list, const std::string& name, uint32_t count, uint32_t ticks, bool always_show) {
+        if (count == 0) return;
+        list += " " + name;
+        if (always_show || count != ticks) {
+            char pct[16];
+            std::snprintf(pct, sizeof(pct), "(%.0f%%)", 100.0 * count / ticks);
+            list += pct;
+        }
+    };
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const auto& t = s.signals[i];
+        if (t.high >= t.mid && t.high >= t.low) add(high, names[i], t.high, s.ticks, false);
+        else if (t.low >= t.mid) add(low, names[i], t.low, s.ticks, false);
+        else add(mid, names[i], t.mid, s.ticks, false);
+        add(spike, names[i], t.spike, s.ticks, true);
+        add(old, names[i], t.older_than_timeout, s.ticks, true);
+    }
+    std::fprintf(stderr, "signals in the timed pass (share of ticks in that branch if not all of them)\n");
+    std::fprintf(stderr, "  low<50  :%s\n  mid     :%s\n  high>450:%s\n", low.c_str(), mid.c_str(), high.c_str());
+    std::fprintf(stderr, "  spike flag set:%s\n  older than 250 ms at the fusion tick:%s\n",
+                 spike.empty() ? " none" : spike.c_str(), old.empty() ? " none" : old.c_str());
+}
+
+int run_trace_replay(const CliConfig& cfg, RunContext& ctx, std::ostream& out,
+                     const std::string& meta_path, const bench::EnvCheckResult& env_check) {
+    if (cfg.trace_path.empty()) {
+        throw std::invalid_argument("--mode trace_replay needs --trace <file>");
+    }
+    const auto table = bench::SignalTable::from_yaml(cfg.signals_path);
+    const uint32_t n = table.size();
+    std::vector<std::string> names(n);
+    for (const auto& node : YAML::LoadFile(cfg.signals_path)["signals"]) {
+        names.at(node["dense_idx"].as<uint32_t>()) = node["name"].as<std::string>();
+    }
+
+    bench::TraceReplay replay(cfg.trace_path, table, cfg.frames_per_tick);
+    bench::ReplayPass pass = replay.make_pass();
+    const std::size_t ticks = replay.ticks_per_pass();
+    const uint32_t warmup = std::max<uint32_t>(1u, cfg.warmup_passes);
+    const uint32_t samples = cfg.quick ? 30u : cfg.tail_samples;
+
+    std::vector<std::string> ordered =
+        cfg.pipelines_arg.empty() ? all_core_and_rawpages_pipelines() : split_csv_arg(cfg.pipelines_arg);
+    maybe_shuffle_pipelines(ordered, cfg.order_seed);
+    ctx.recorded_pipeline_order = ordered;
+    ctx.last_signal_table_bytes = static_cast<uint32_t>(table.lookup_table_bytes());
+
+    // Branch fractions: an untimed replay of pass 0 and of the first timed pass. State
+    // evolves identically in every pipeline, so one reference pipeline is enough.
+    {
+        auto ref = bench::make_pipeline_by_name("Manual_SoA_HotCold");
+        ref->init_with_table(table);
+        ref->process_batch(replay.priming());
+        std::vector<uint64_t> last_frame(n, replay.priming().front().timestamp_ns);
+        bench::PassBranchStats first, timed;
+        replay.reset();
+        for (uint32_t p = 0; p <= warmup; ++p) {
+            replay.fill_next_pass(pass);
+            auto stats = bench::run_pass_with_branch_stats(*ref, pass, table, last_frame);
+            if (p == 0) first = stats;
+            if (p == warmup) timed = std::move(stats);
+        }
+        bench::PassBranchStats diff = timed;
+        diff.mean.high_frac -= first.mean.high_frac;
+        diff.mean.low_frac -= first.mean.low_frac;
+        diff.mean.mid_frac -= first.mean.mid_frac;
+        diff.mean.spike_frac -= first.mean.spike_frac;
+        diff.mean.stale_frac -= first.mean.stale_frac;
+        print_branch_stats("first pass", first);
+        print_branch_stats("timed pass", timed);
+        print_branch_stats("difference", diff);
+        print_signal_breakdown(timed, names);
+        ctx.branch_summaries.emplace_back("trace_first_pass_mean", first.mean);
+        ctx.branch_summaries.emplace_back("trace_timed_pass_mean", timed.mean);
+    }
+
+    const uint32_t mean_frames = static_cast<uint32_t>(
+        std::llround(static_cast<double>(replay.frame_count()) / static_cast<double>(ticks)));
+    std::fprintf(stderr, "trace: %zu frames, %zu ticks per pass, %u signals, %u samples of one pass, "
+                 "timer overhead %.1f ns\n", replay.frame_count(), ticks, n, samples, ctx.timer_overhead_ns);
+
+    uint64_t expected_hash = 0;
+    bool have_hash = false;
+    for (const auto& pname : ordered) {
+        auto pipe = bench::make_pipeline_by_name(pname);
+        pipe->init_with_table(table);
+        pipe->process_batch(replay.priming());
+        const double active = compute_active_fraction(*pipe, n);
+        replay.reset();
+
+        bench::MeasureOptions opts;
+        opts.warmup_iters      = warmup;
+        opts.samples           = samples;
+        opts.allow_batching    = false;  // one sample = one pass
+        opts.timer_overhead_ns = ctx.timer_overhead_ns;
+        opts.read_allocs       = &read_global_allocs;
+
+        const auto st = bench::measure_workload(
+            [&](uint32_t) { replay.fill_next_pass(pass); },  // untimed
+            [&](uint32_t) { bench::run_replay_pass(*pipe, pass); },
+            opts);
+
+        const uint64_t hash = bench::pipeline_state_hash(*pipe, n);
+        if (have_hash && hash != expected_hash) {
+            std::fprintf(stderr, "[FAIL] final state of %s differs from the first pipeline\n", pipe->name());
+            return 1;
+        }
+        expected_hash = hash;
+        have_hash = true;
+
+        write_csv_row(out, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(),
+                      "trace_replay", "pass", table.mode(),
+                      cfg.frames_per_tick ? "trace_frames" : "trace_windows",
+                      n, cfg.frames_per_tick ? cfg.frames_per_tick : mean_frames, active, 0, 0, false, st, hash);
+        char p99[32] = "";  // only with at least 10,000 unbatched samples
+        if (st.valid_p99) std::snprintf(p99, sizeof(p99), ", p99 %.0f ns", st.p99_ns);
+        std::fprintf(stderr, "%-20s pass p50 %10.0f ns, IQR %8.0f ns%s, average per %s %6.1f ns, steady_allocs %llu\n",
+                     pipe->name(), st.p50_ns, st.iqr_ns, p99, cfg.frames_per_tick ? "tick" : "window",
+                     st.p50_ns / static_cast<double>(ticks), static_cast<unsigned long long>(st.steady_allocs));
+        record_footprint_once(ctx, *pipe);
+    }
+
+    if (!meta_path.empty()) {
+        bench::TraceMetadata trace;
+        trace.trace_path        = cfg.trace_path;
+        trace.trace_sha256      = bench::sha256_file_hex(cfg.trace_path);
+        trace.signals_path      = cfg.signals_path;
+        trace.frame_count       = replay.frame_count();
+        trace.duration_s        = static_cast<double>(replay.duration_ns()) * 1e-9;
+        trace.signal_count      = n;
+        trace.ticks_per_pass    = ticks;
+        trace.frames_per_tick   = cfg.frames_per_tick;
+        trace.window_ns         = cfg.frames_per_tick ? 0 : bench::kTraceWindowNs;
+        trace.fusion_timeout_ns = bench::kTraceFusionTimeoutNs;
+        trace.warmup_passes     = warmup;
+        bench::write_metadata_json(meta_path, cfg.mode, cfg.raw_cli, ctx.timer_overhead_ns,
+                                   ctx.recorded_pipeline_order, ctx.last_signal_table_bytes, ctx.footprints,
+                                   ctx.branch_summaries, nullptr, &env_check, &trace);
+    }
+    return 0;
+}
+
 void print_runtime_estimate() {
     std::cout << "=== Hardened Benchmark Runtime Estimate (Zen 3, single pinned core) ===\n"
               << "1) N x F Regime Map (10 N x 5 F = 50 cells, 4 pipelines + lookup_only, 1000 samples):\n"
@@ -1076,6 +1238,10 @@ CliConfig parse_args(int argc, char** argv) {
         else if (arg == "--regime-samples")  cfg.regime_samples = static_cast<uint32_t>(std::stoul(need_val(arg)));
         else if (arg == "--headroom-pct")    cfg.headroom_pct = std::stod(need_val(arg));
         else if (arg == "--heap-state")      cfg.heap_state = need_val(arg);
+        else if (arg == "--trace")           cfg.trace_path = need_val(arg);
+        else if (arg == "--signals")         cfg.signals_path = need_val(arg);
+        else if (arg == "--frames-per-tick") cfg.frames_per_tick = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--warmup-passes")   cfg.warmup_passes = static_cast<uint32_t>(std::stoul(need_val(arg)));
         else if (arg == "--single") {
             cfg.mode = "single";
             if (i + 4 < argc) {
@@ -1087,7 +1253,8 @@ CliConfig parse_args(int argc, char** argv) {
         } else if (arg == "--help" || arg == "-h") {
             std::cout << "Usage: sensor_bench [options]\n"
                       << "  --legacy [--stress | --single PIPE WL N F]\n"
-                      << "  --mode <all|regime|tail|churn|churn_low|branch|cold|bridge|headroom|hybrid_breakdown|heap_bimodality|vehicle_scale|pmu_roi|single|estimate>\n"
+                      << "  --mode <all|regime|tail|churn|churn_low|branch|cold|bridge|headroom|hybrid_breakdown|heap_bimodality|vehicle_scale|pmu_roi|single|estimate|trace_replay>\n"
+                      << "  trace_replay: --trace <candump> [--signals <yaml>] [--frames-per-tick <n>] [--warmup-passes <n>]\n"
                       << "  --mapping <dense|sparse|both>  --traffic <periodic|natural>\n"
                       << "  --pipelines <csv>  --order-seed <u64>  --run-id <u32>\n"
                       << "  --samples <u32>  --regime-samples <u32>  --headroom-pct <pct>  --heap-state <fresh|aged|both>\n"
@@ -1180,6 +1347,15 @@ int main(int argc, char** argv) {
     }
 
     *out << kHardenedHeader;
+
+    if (cfg.mode == "trace_replay") {
+        try {
+            return run_trace_replay(cfg, ctx, *out, meta_path, env_check);
+        } catch (const std::exception& e) {
+            std::cerr << "trace_replay: " << e.what() << "\n";
+            return 1;
+        }
+    }
 
     const std::vector<std::string> main_pipes =
         cfg.pipelines_arg.empty() ? default_main_pipelines() : split_csv_arg(cfg.pipelines_arg);

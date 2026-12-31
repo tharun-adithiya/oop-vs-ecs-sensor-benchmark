@@ -104,6 +104,21 @@ EnvCheckResult check_benchmark_env();
 /// Reads CPU affinity mask of current process (e.g., "3" or "0-11").
 std::string current_affinity_mask_string();
 
+/// Extra metadata for trace_replay runs.
+struct TraceMetadata {
+    std::string trace_path;
+    std::string trace_sha256;
+    std::string signals_path;
+    uint64_t    frame_count       = 0;
+    double      duration_s        = 0.0;  // first to last frame
+    uint32_t    signal_count      = 0;
+    uint64_t    ticks_per_pass    = 0;
+    uint32_t    frames_per_tick   = 0;    // 0 = time windows
+    uint64_t    window_ns         = 0;
+    uint64_t    fusion_timeout_ns = 0;
+    uint32_t    warmup_passes     = 0;
+};
+
 /// Writes extended experiment metadata JSON sidecar.
 void write_metadata_json(
     const std::string& json_path,
@@ -115,7 +130,8 @@ void write_metadata_json(
     const std::vector<PipelineFootprint>& footprints,
     const std::vector<std::pair<std::string, BranchFractions>>& branch_summaries,
     const AccessFreqStats* access_stats = nullptr,
-    const EnvCheckResult* env_check = nullptr
+    const EnvCheckResult* env_check = nullptr,
+    const TraceMetadata* trace = nullptr
 );
 
 struct MeasureOptions {

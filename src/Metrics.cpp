@@ -253,7 +253,8 @@ void write_metadata_json(
     const std::vector<PipelineFootprint>& footprints,
     const std::vector<std::pair<std::string, BranchFractions>>& branch_summaries,
     const AccessFreqStats* access_stats,
-    const EnvCheckResult* env_check
+    const EnvCheckResult* env_check,
+    const TraceMetadata* trace
 ) {
     std::ofstream ofs(json_path);
     if (!ofs.is_open()) {
@@ -334,6 +335,23 @@ void write_metadata_json(
         ofs << "\n";
     }
     ofs << "  ]";
+
+    if (trace) {
+        ofs << ",\n  \"trace\": {\n";
+        ofs << "    \"path\": \"" << json_escape(trace->trace_path) << "\",\n";
+        ofs << "    \"sha256\": \"" << json_escape(trace->trace_sha256) << "\",\n";
+        ofs << "    \"signal_table\": \"" << json_escape(trace->signals_path) << "\",\n";
+        ofs << "    \"frame_count\": " << trace->frame_count << ",\n";
+        ofs << "    \"duration_s\": " << trace->duration_s << ",\n";
+        ofs << "    \"signal_count\": " << trace->signal_count << ",\n";
+        ofs << (trace->frames_per_tick ? "    \"tick_count\": " : "    \"window_count\": ")
+            << trace->ticks_per_pass << ",\n";
+        ofs << "    \"frames_per_tick\": " << trace->frames_per_tick << ",\n";
+        ofs << "    \"window_ns\": " << trace->window_ns << ",\n";
+        ofs << "    \"fusion_timeout_ns\": " << trace->fusion_timeout_ns << ",\n";
+        ofs << "    \"warmup_passes\": " << trace->warmup_passes << "\n";
+        ofs << "  }";
+    }
 
     if (access_stats) {
         ofs << ",\n  \"access_frequency_distribution\": {\n";

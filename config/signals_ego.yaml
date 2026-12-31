@@ -1,0 +1,442 @@
+# Signals of the simulated ego car, recorded by sim/recorder. One signal per CAN ID.
+# value = raw * scale + offset, raw = little endian uint16 in data[0..1].
+# source: simulation = read from a simulator message, derived = computed from such
+#         messages, command = scripted driver input, synthetic = not from the simulation.
+# phase_ms staggers the 50 and 100 ms signals. The C++ SignalTable ignores the extra keys.
+injected:                       # faults added by the recorder, not by the simulation
+  - {signal: yaw_rate, kind: dropout, start_s: 30.0, end_s: 31.0}
+  - {signal: wheel_speed_fl, kind: raw_value, time_s: 31.2, raw: 0xFFFF}
+
+signals:
+  - can_id: 0x100
+    dense_idx: 0
+    name: wheel_speed_fl
+    period_ms: 10
+    phase_ms: 0
+    unit: "km/h"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 120]
+    source: simulation
+    topic: "/model/ego/joint_state"
+    field: "velocity[front_left_wheel_joint] * wheel radius"
+  - can_id: 0x101
+    dense_idx: 1
+    name: wheel_speed_fr
+    period_ms: 10
+    phase_ms: 0
+    unit: "km/h"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 120]
+    source: simulation
+    topic: "/model/ego/joint_state"
+    field: "velocity[front_right_wheel_joint] * wheel radius"
+  - can_id: 0x102
+    dense_idx: 2
+    name: wheel_speed_rl
+    period_ms: 10
+    phase_ms: 0
+    unit: "km/h"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 120]
+    source: simulation
+    topic: "/model/ego/joint_state"
+    field: "velocity[rear_left_wheel_joint] * wheel radius"
+  - can_id: 0x103
+    dense_idx: 3
+    name: wheel_speed_rr
+    period_ms: 10
+    phase_ms: 0
+    unit: "km/h"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 120]
+    source: simulation
+    topic: "/model/ego/joint_state"
+    field: "velocity[rear_right_wheel_joint] * wheel radius"
+  - can_id: 0x110
+    dense_idx: 4
+    name: accel_x
+    period_ms: 10
+    phase_ms: 0
+    unit: "m/s2"
+    scale: 0.002
+    offset: -65.0
+    valid_range: [-10, 10]
+    source: derived
+    topic: "/model/ego/odometry"
+    field: "change of twist.linear.x over 50 ms"
+  - can_id: 0x111
+    dense_idx: 5
+    name: accel_y
+    period_ms: 10
+    phase_ms: 0
+    unit: "m/s2"
+    scale: 0.002
+    offset: -65.0
+    valid_range: [-10, 10]
+    source: derived
+    topic: "/model/ego/odometry + /model/ego/imu"
+    field: "twist.linear.x * angular_velocity.z"
+  - can_id: 0x112
+    dense_idx: 6
+    name: accel_z
+    period_ms: 10
+    phase_ms: 0
+    unit: "m/s2"
+    scale: 0.002
+    offset: -65.0
+    valid_range: [-20, 20]
+    source: simulation
+    topic: "/model/ego/imu"
+    field: "linear_acceleration.z"
+  - can_id: 0x113
+    dense_idx: 7
+    name: roll_rate
+    period_ms: 10
+    phase_ms: 0
+    unit: "deg/s"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-100, 100]
+    source: simulation
+    topic: "/model/ego/imu"
+    field: "angular_velocity.x"
+  - can_id: 0x114
+    dense_idx: 8
+    name: pitch_rate
+    period_ms: 10
+    phase_ms: 0
+    unit: "deg/s"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-100, 100]
+    source: simulation
+    topic: "/model/ego/imu"
+    field: "angular_velocity.y"
+  - can_id: 0x115
+    dense_idx: 9
+    name: yaw_rate
+    period_ms: 10
+    phase_ms: 0
+    unit: "deg/s"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-100, 100]
+    source: simulation
+    topic: "/model/ego/imu"
+    field: "angular_velocity.z"
+  - can_id: 0x120
+    dense_idx: 10
+    name: steering_angle
+    period_ms: 10
+    phase_ms: 0
+    unit: "deg"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-35, 35]
+    source: simulation
+    topic: "/model/ego/joint_state"
+    field: "mean position of the two front steering joints"
+  - can_id: 0x200
+    dense_idx: 11
+    name: ego_x
+    period_ms: 50
+    phase_ms: 0
+    unit: "m"
+    scale: 0.05
+    offset: -100.0
+    valid_range: [-10, 1500]
+    source: simulation
+    topic: "/model/ego/odometry"
+    field: "pose.position.x"
+  - can_id: 0x201
+    dense_idx: 12
+    name: ego_y
+    period_ms: 50
+    phase_ms: 10
+    unit: "m"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-20, 20]
+    source: simulation
+    topic: "/model/ego/odometry"
+    field: "pose.position.y"
+  - can_id: 0x202
+    dense_idx: 13
+    name: ego_heading
+    period_ms: 50
+    phase_ms: 20
+    unit: "deg"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-180, 180]
+    source: simulation
+    topic: "/model/ego/odometry"
+    field: "yaw of pose.orientation"
+  - can_id: 0x203
+    dense_idx: 14
+    name: ego_vx
+    period_ms: 50
+    phase_ms: 30
+    unit: "km/h"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-10, 120]
+    source: simulation
+    topic: "/model/ego/odometry"
+    field: "twist.linear.x"
+  - can_id: 0x204
+    dense_idx: 15
+    name: ego_vy
+    period_ms: 50
+    phase_ms: 40
+    unit: "km/h"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-30, 30]
+    source: simulation
+    topic: "/model/ego/odometry"
+    field: "twist.linear.y"
+  - can_id: 0x210
+    dense_idx: 16
+    name: lead_range
+    period_ms: 50
+    phase_ms: 0
+    unit: "m"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 300]
+    source: derived
+    topic: "/model/ego/odometry + /model/lead/odometry"
+    field: "distance between model origins"
+  - can_id: 0x211
+    dense_idx: 17
+    name: lead_range_rate
+    period_ms: 50
+    phase_ms: 10
+    unit: "m/s"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-40, 40]
+    source: derived
+    topic: "/model/ego/odometry + /model/lead/odometry"
+    field: "relative velocity along the line of sight"
+  - can_id: 0x212
+    dense_idx: 18
+    name: lead_azimuth
+    period_ms: 50
+    phase_ms: 20
+    unit: "deg"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-180, 180]
+    source: derived
+    topic: "/model/ego/odometry + /model/lead/odometry"
+    field: "bearing relative to ego heading"
+  - can_id: 0x213
+    dense_idx: 19
+    name: lead_speed
+    period_ms: 50
+    phase_ms: 30
+    unit: "km/h"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 120]
+    source: simulation
+    topic: "/model/lead/odometry"
+    field: "twist.linear.x"
+  - can_id: 0x220
+    dense_idx: 20
+    name: obs1_range
+    period_ms: 50
+    phase_ms: 40
+    unit: "m"
+    scale: 0.02
+    offset: 0.0
+    valid_range: [0, 1000]
+    source: derived
+    topic: "/model/ego/odometry"
+    field: "distance to obstacle_1"
+  - can_id: 0x221
+    dense_idx: 21
+    name: obs1_azimuth
+    period_ms: 50
+    phase_ms: 0
+    unit: "deg"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-180, 180]
+    source: derived
+    topic: "/model/ego/odometry"
+    field: "bearing to obstacle_1 relative to ego heading"
+  - can_id: 0x222
+    dense_idx: 22
+    name: obs2_range
+    period_ms: 50
+    phase_ms: 10
+    unit: "m"
+    scale: 0.02
+    offset: 0.0
+    valid_range: [0, 1000]
+    source: derived
+    topic: "/model/ego/odometry"
+    field: "distance to obstacle_2"
+  - can_id: 0x223
+    dense_idx: 23
+    name: obs2_azimuth
+    period_ms: 50
+    phase_ms: 20
+    unit: "deg"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-180, 180]
+    source: derived
+    topic: "/model/ego/odometry"
+    field: "bearing to obstacle_2 relative to ego heading"
+  - can_id: 0x300
+    dense_idx: 24
+    name: odometer
+    period_ms: 100
+    phase_ms: 0
+    unit: "m"
+    scale: 0.05
+    offset: 0.0
+    valid_range: [0, 1500]
+    source: derived
+    topic: "/model/ego/odometry"
+    field: "path length since trace start"
+  - can_id: 0x301
+    dense_idx: 25
+    name: engine_rpm
+    period_ms: 100
+    phase_ms: 10
+    unit: "rpm"
+    scale: 0.25
+    offset: 0.0
+    valid_range: [0, 8000]
+    source: derived
+    topic: "/model/ego/joint_state"
+    field: "mean rear wheel speed * fixed ratio 3.5"
+  - can_id: 0x302
+    dense_idx: 26
+    name: time_headway
+    period_ms: 100
+    phase_ms: 20
+    unit: "s"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 600]
+    source: derived
+    topic: "/model/ego/odometry + /model/lead/odometry"
+    field: "lead range / ego speed, capped at 600"
+  - can_id: 0x303
+    dense_idx: 27
+    name: ttc
+    period_ms: 100
+    phase_ms: 30
+    unit: "s"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 600]
+    source: derived
+    topic: "/model/ego/odometry + /model/lead/odometry"
+    field: "lead range / closing speed, capped at 600"
+  - can_id: 0x304
+    dense_idx: 28
+    name: speed_target
+    period_ms: 100
+    phase_ms: 40
+    unit: "km/h"
+    scale: 0.01
+    offset: 0.0
+    valid_range: [0, 120]
+    source: command
+    topic: "sim/drive_profile.py"
+    field: "ego_speed(t), as published on /model/ego/cmd_vel"
+  - can_id: 0x305
+    dense_idx: 29
+    name: yaw_rate_target
+    period_ms: 100
+    phase_ms: 50
+    unit: "deg/s"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-100, 100]
+    source: command
+    topic: "sim/drive_profile.py"
+    field: "ego_yaw_rate(t), as published on /model/ego/cmd_vel"
+  - can_id: 0x306
+    dense_idx: 30
+    name: path_curvature
+    period_ms: 100
+    phase_ms: 60
+    unit: "1/km"
+    scale: 0.01
+    offset: -327.68
+    valid_range: [-300, 300]
+    source: derived
+    topic: "/model/ego/odometry + /model/ego/imu"
+    field: "yaw rate / speed, 0 below 1 m/s"
+  - can_id: 0x307
+    dense_idx: 31
+    name: nearest_object
+    period_ms: 100
+    phase_ms: 70
+    unit: "m"
+    scale: 0.02
+    offset: 0.0
+    valid_range: [0, 1000]
+    source: derived
+    topic: "/model/ego/odometry + /model/lead/odometry"
+    field: "smallest of the lead and obstacle ranges"
+  - can_id: 0x310
+    dense_idx: 32
+    name: coolant_temp
+    period_ms: 100
+    phase_ms: 80
+    unit: "degC"
+    scale: 0.01
+    offset: -40.0
+    valid_range: [-40, 130]
+    source: synthetic
+    topic: "none"
+    field: "90 - 70 * exp(-t / 40)"
+  - can_id: 0x311
+    dense_idx: 33
+    name: ambient_temp
+    period_ms: 100
+    phase_ms: 90
+    unit: "degC"
+    scale: 0.01
+    offset: -40.0
+    valid_range: [-40, 60]
+    source: synthetic
+    topic: "none"
+    field: "22 + 0.5 * sin(2 pi t / 60)"
+  - can_id: 0x312
+    dense_idx: 34
+    name: battery_voltage
+    period_ms: 100
+    phase_ms: 0
+    unit: "V"
+    scale: 0.01
+    offset: -40.0
+    valid_range: [0, 16]
+    source: synthetic
+    topic: "none"
+    field: "13.8 + 0.1 * sin(2 pi t / 7)"
+  - can_id: 0x313
+    dense_idx: 35
+    name: fuel_level
+    period_ms: 100
+    phase_ms: 10
+    unit: "%"
+    scale: 0.01
+    offset: -40.0
+    valid_range: [0, 100]
+    source: synthetic
+    topic: "none"
+    field: "60 - 0.002 * t"

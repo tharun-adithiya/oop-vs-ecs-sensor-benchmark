@@ -1,6 +1,7 @@
 #include "SensorCommon.hpp"
 #include "bench/CandumpReplaySource.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -154,10 +155,56 @@ std::size_t CandumpReplaySource::next_batch(std::vector<CanFrame>& out, uint32_t
         if (cursor_ >= frames_.size()) {
             if (!loop_) break;
             cursor_ = 0;
+            ++loop_index_;
         }
-        out.push_back(frames_[cursor_++]);
+        CanFrame f = frames_[cursor_++];
+        f.timestamp_ns += loop_index_ * (duration_ns() + kReplayLoopGapNs);
+        out.push_back(f);
     }
     return out.size();
+}
+
+uint64_t CandumpReplaySource::duration_ns() const noexcept {
+    return frames_.empty() ? 0ULL : frames_.back().timestamp_ns - frames_.front().timestamp_ns;
+}
+
+std::size_t CandumpReplaySource::window_count(uint64_t window_ns) const noexcept {
+    if (frames_.empty() || window_ns == 0) return 0;
+    return static_cast<std::size_t>(duration_ns() / window_ns) + 1;
+}
+
+std::size_t CandumpReplaySource::max_window_frames(uint64_t window_ns) const noexcept {
+    std::size_t best = 0, run = 0;
+    uint64_t current = 0;
+    for (const auto& f : frames_) {
+        const uint64_t w = window_ns ? (f.timestamp_ns - frames_.front().timestamp_ns) / window_ns : 0;
+        run = (w == current) ? run + 1 : 1;
+        current = w;
+        best = std::max(best, run);
+    }
+    return best;
+}
+
+bool CandumpReplaySource::next_window(std::vector<CanFrame>& out, uint64_t window_ns, uint64_t& window_end_ns) {
+    out.clear();
+    const std::size_t windows = window_count(window_ns);
+    if (windows == 0) return false;
+    if (window_index_ >= windows) {
+        if (!loop_) return false;
+        window_index_ = 0;
+        cursor_ = 0;
+        ++loop_index_;
+    }
+    const uint64_t shift = loop_index_ * (duration_ns() + kReplayLoopGapNs);
+    const uint64_t end = frames_.front().timestamp_ns + (window_index_ + 1) * window_ns;
+    while (cursor_ < frames_.size() && frames_[cursor_].timestamp_ns < end) {
+        CanFrame f = frames_[cursor_++];
+        f.timestamp_ns += shift;
+        out.push_back(f);
+    }
+    ++window_index_;
+    window_end_ns = end + shift;
+    return true;
 }
 
 } // namespace bench
