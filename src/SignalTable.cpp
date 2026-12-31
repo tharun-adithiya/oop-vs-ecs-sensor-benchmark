@@ -107,7 +107,7 @@ SignalTable SignalTable::from_yaml(const std::string& yaml_path) {
     return tbl;
 }
 
-SignalTable SignalTable::replicate(const SignalTable& base, uint32_t copies) {
+SignalTable SignalTable::replicate(const SignalTable& base, uint32_t copies, bool default_encoding) {
     constexpr uint32_t kMaxExtendedId = 0x1FFFFFFFu;
     if (base.empty() || copies == 0 || copies > (kMaxExtendedId + 1u) / kReplicaIdStride) {
         throw std::runtime_error("SignalTable: cannot replicate (empty table or bad copy count)");
@@ -123,6 +123,10 @@ SignalTable SignalTable::replicate(const SignalTable& base, uint32_t copies) {
             SignalEntry e = source;
             e.can_id    += k * kReplicaIdStride;
             e.dense_idx += k * base.size();
+            if (default_encoding) {
+                e.scale  = SignalEntry{}.scale;
+                e.offset = SignalEntry{}.offset;
+            }
             tbl.entries_.push_back(e);
         }
     }

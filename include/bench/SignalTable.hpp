@@ -45,7 +45,8 @@ public:
 
     /// R copies of base (11-bit IDs): copy k has CAN ID id + k * kReplicaIdStride
     /// (29-bit IDs from copy 1 on) and dense index k * base.size() + i.
-    static SignalTable replicate(const SignalTable& base, uint32_t copies);
+    /// default_encoding gives every entry SignalEntry's default scale and offset.
+    static SignalTable replicate(const SignalTable& base, uint32_t copies, bool default_encoding = false);
 
     static SignalTable make_synthetic(
         uint32_t num_channels,

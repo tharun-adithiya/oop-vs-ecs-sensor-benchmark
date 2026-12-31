@@ -2,6 +2,7 @@
 #include "bench/IFrameSource.hpp"
 #include "bench/Metrics.hpp"
 #include "bench/PmuRoi.hpp"
+#include "bench/ReplicatedTrace.hpp"
 #include "bench/Sha256.hpp"
 #include "bench/SignalTable.hpp"
 #include "bench/SyntheticSource.hpp"
@@ -80,6 +81,13 @@ struct CliConfig {
     std::string signals_path    = "config/signals_ego.yaml";
     uint32_t    frames_per_tick = 0;  // 0 = 10 ms windows of trace time
     uint32_t    warmup_passes   = 1;
+    // --mode trace_scale
+    uint32_t    replicas          = 1;
+    std::string conditions_arg;   // shuffled,sorted_by_id,synthetic,single
+    std::string single_trace_path = "traces/ego_run1.candump";
+    uint64_t    start_window      = 0;
+    uint64_t    warmup_windows    = 0;  // 0 = one pass (R <= 1000) or 1000
+    uint32_t    scale_samples     = 0;  // 0 = tier default
 };
 
 std::vector<std::string> split_csv_arg(const std::string& s) {
@@ -1185,6 +1193,331 @@ int run_trace_replay(const CliConfig& cfg, RunContext& ctx, std::ostream& out,
     return 0;
 }
 
+// ---------------------------------------------------------------------------
+// --mode trace_scale: a trace replicated to R copies, and matched synthetic traffic
+// ---------------------------------------------------------------------------
+constexpr const char* kTraceScaleExtraHeader =
+    ",workload_origin,window_order,replicas,timed_unit,windows_per_sample,per_window_ns,start_window,"
+    "br_high_gt450,br_low_lt50,br_mid,br_spike,br_stale\n";
+
+/// One traffic condition. Position t counts windows of the run: t < warmup is warm-up,
+/// later windows take their content from the launch's start window onwards.
+struct ScaleWorkload {
+    std::string origin, order, traffic;
+    std::unique_ptr<bench::ReplicatedTrace> trace;        // null for synthetic traffic
+    bench::SignalTable                      synth_table;
+    std::unique_ptr<bench::SyntheticSource> synth;
+    std::vector<bench::CanFrame>            priming;
+    std::size_t windows = 0;      // per pass
+    std::size_t max_frames = 0;
+    uint32_t    frames = 0;       // mean (synthetic: exact) frames per window
+    uint64_t    skipped = 0;      // synthetic windows dropped to reach the start window
+
+    const bench::SignalTable& table() const { return trace ? trace->table() : synth_table; }
+
+    void reset() {
+        if (synth) synth->reset();
+        skipped = 0;
+    }
+
+    void fill(uint64_t t, uint64_t warmup, uint64_t start, std::vector<bench::CanFrame>& out, uint64_t& now_ns) {
+        if (trace) {
+            trace->fill_window(t < warmup ? t : start + (t - warmup), t, out);
+            now_ns = trace->window_end_ns(t);
+            return;
+        }
+        if (t >= warmup) {
+            for (; skipped < start; ++skipped) synth->next_batch(out, frames);
+        }
+        synth->next_batch(out, frames);
+        // Keep time continuous across the skipped windows.
+        const uint64_t gap = skipped * bench::kTraceWindowNs;
+        for (auto& frame : out) frame.timestamp_ns -= gap;
+        now_ns = synth->current_time_ns() - gap;
+    }
+};
+
+enum class ScaleStage { Hybrid, Ingest, Fusion, Branch };
+
+int run_trace_scale(const CliConfig& cfg, RunContext& ctx, std::ostream& out,
+                    const std::string& meta_path, const bench::EnvCheckResult& env_check) {
+    if (cfg.trace_path.empty()) {
+        throw std::invalid_argument("--mode trace_scale needs --trace <clean candump>");
+    }
+    const auto base = bench::SignalTable::from_yaml(cfg.signals_path);
+    const uint32_t replicas = cfg.replicas;
+    const uint32_t n = base.size() * replicas;
+    const bool unit_pass = replicas == 1;  // one window at R = 1 is far below the timer floor
+
+    std::vector<std::string> conditions = split_csv_arg(cfg.conditions_arg);
+    if (conditions.empty()) {
+        conditions = {"shuffled", "sorted_by_id", "synthetic"};
+        if (replicas == 1) conditions.push_back("single");
+    }
+    std::vector<std::string> ordered =
+        cfg.pipelines_arg.empty() ? all_core_and_rawpages_pipelines() : split_csv_arg(cfg.pipelines_arg);
+    maybe_shuffle_pipelines(ordered, cfg.order_seed);
+    ctx.recorded_pipeline_order = ordered;
+
+    std::string header = kHardenedHeader;
+    header.pop_back();
+    out << header << kTraceScaleExtraHeader;
+
+    std::ostringstream conditions_json;
+    conditions_json << "[";
+    uint64_t trace_frames = 0;
+    double trace_duration_s = 0.0;
+    std::size_t windows_per_pass = 0;
+
+    for (std::size_t c = 0; c < conditions.size(); ++c) {
+        const std::string& condition = conditions[c];
+        ScaleWorkload w;
+        {
+            const bench::TraceReplay info(cfg.trace_path, base);
+            w.windows = info.ticks_per_pass();
+            trace_frames = info.frame_count();
+            trace_duration_s = static_cast<double>(info.duration_ns()) * 1e-9;
+        }
+        windows_per_pass = w.windows;
+        if (condition == "shuffled" || condition == "sorted_by_id") {
+            w.trace = std::make_unique<bench::ReplicatedTrace>(
+                cfg.trace_path, base, replicas,
+                condition == "shuffled" ? bench::WindowOrder::Shuffled : bench::WindowOrder::SortedById);
+            w.origin = "sim_replicated";
+            w.order = condition;
+            w.traffic = "trace";
+        } else if (condition == "single") {
+            if (replicas != 1) throw std::invalid_argument("condition 'single' needs --replicas 1");
+            w.trace = std::make_unique<bench::ReplicatedTrace>(
+                cfg.single_trace_path, base, 1, bench::WindowOrder::SortedById);
+            w.origin = "sim_single";
+            w.order = "sorted_by_id";
+            w.traffic = "trace";
+        } else if (condition == "synthetic") {
+            // Same CAN IDs, periods, tick and window count; frames per window equal to the
+            // replicated mean; Phase 1 value encoding and generator.
+            w.synth_table = bench::SignalTable::replicate(base, replicas, true);
+            w.synth = std::make_unique<bench::SyntheticSource>(w.synth_table);
+            w.origin = "synthetic_matched";
+            w.order = "synthetic_periodic";
+            w.traffic = "periodic";
+        } else {
+            throw std::invalid_argument("unknown condition: " + condition);
+        }
+        if (w.trace) {
+            w.priming = w.trace->priming();
+            w.max_frames = w.trace->max_window_frames();
+            w.frames = static_cast<uint32_t>(std::llround(w.trace->mean_frames_per_window()));
+        } else {
+            bench::build_priming_batch(w.synth_table, w.priming, 1'000'000'000ULL);
+            const bench::TraceReplay info(cfg.trace_path, base);
+            w.frames = static_cast<uint32_t>(std::llround(
+                static_cast<double>(info.frame_count()) * replicas / static_cast<double>(w.windows)));
+            w.max_frames = w.frames;
+        }
+
+        const std::size_t wps = unit_pass ? w.windows : 1;
+        const uint32_t samples = cfg.scale_samples ? cfg.scale_samples
+                                 : cfg.quick       ? (unit_pass ? 30u : 200u)
+                                 : replicas <= 1000 ? cfg.tail_samples : 1200u;
+        const uint64_t wanted = cfg.warmup_windows ? cfg.warmup_windows : (replicas <= 1000 ? w.windows : 1000u);
+        const auto warmup_iters = static_cast<uint32_t>((wanted + wps - 1) / wps);
+        const uint64_t warmup = static_cast<uint64_t>(warmup_iters) * wps;
+        const uint64_t start = cfg.start_window % w.windows;
+
+        std::vector<bench::CanFrame> buffer;
+        buffer.reserve(w.max_frames);
+        uint64_t now_ns = 0;
+
+        // Untimed pre-check over one full pass.
+        bench::LookupCheck check;
+        bench::check_lookups(w.priming, w.table(), n, check);
+        w.reset();
+        for (uint64_t t = 0; t < w.windows; ++t) {
+            w.fill(t, 0, 0, buffer, now_ns);
+            bench::check_lookups(buffer, w.table(), n, check);
+        }
+        if (check.misses || check.out_of_range) {
+            std::fprintf(stderr, "[FAIL] %s: %llu lookup misses, %llu channel indices out of range\n",
+                         condition.c_str(), static_cast<unsigned long long>(check.misses),
+                         static_cast<unsigned long long>(check.out_of_range));
+            return 1;
+        }
+
+        // Branch fractions and access order of the timed windows (at most one pass of them),
+        // from an untimed replay. State evolves identically in every pipeline and row.
+        bench::BranchFractions bf{};
+        bench::AccessPattern access{};
+        const uint64_t observed = std::min<uint64_t>(static_cast<uint64_t>(samples) * wps, w.windows);
+        {
+            auto ref = bench::make_pipeline_by_name("Manual_SoA_HotCold");
+            ref->init_with_table(w.table());
+            ref->process_batch(w.priming);
+            w.reset();
+            bf.total_channels = n;
+            for (uint64_t t = 0; t < warmup + observed; ++t) {
+                w.fill(t, warmup, start, buffer, now_ns);
+                bench::run_replay_tick(*ref, buffer, now_ns);
+                if (t < warmup) continue;
+                const auto f = bench::compute_branch_fractions(*ref, n);
+                const auto a = bench::measure_access_pattern(buffer, w.table());
+                const double share = 1.0 / static_cast<double>(observed);
+                bf.high_frac += f.high_frac * share;
+                bf.low_frac += f.low_frac * share;
+                bf.mid_frac += f.mid_frac * share;
+                bf.spike_frac += f.spike_frac * share;
+                bf.stale_frac += f.stale_frac * share;
+                access.ascending_share += a.ascending_share * share;
+                access.mean_index_step += a.mean_index_step * share;
+            }
+        }
+        const std::string label = w.origin + "/" + w.order;
+        ctx.branch_summaries.emplace_back(label, bf);
+        ctx.last_signal_table_bytes = static_cast<uint32_t>(w.table().lookup_table_bytes());
+        std::fprintf(stderr, "%s: N=%u, %u frames/window, %u samples of one %s, start window %llu\n",
+                     label.c_str(), n, w.frames, samples, unit_pass ? "pass" : "window",
+                     static_cast<unsigned long long>(start));
+        std::fprintf(stderr, "  branch high>450 %.4f  low<50 %.4f  mid %.4f  spike %.4f  stale %.4f; "
+                     "ascending %.3f, mean index step %.0f\n", bf.high_frac, bf.low_frac, bf.mid_frac,
+                     bf.spike_frac, bf.stale_frac, access.ascending_share, access.mean_index_step);
+
+        std::vector<std::pair<ScaleStage, const char*>> rows = {{ScaleStage::Hybrid, "hybrid"}};
+        if (!unit_pass) {
+            rows.insert(rows.end(), {{ScaleStage::Ingest, "ingest_only"},
+                                     {ScaleStage::Fusion, "fusion_tick_only"},
+                                     {ScaleStage::Branch, "branch_heavy"}});
+        }
+
+        uint64_t expected_hash = 0;
+        bool have_hash = false;
+        bench::ReplayPass pass;
+        if (unit_pass) {
+            pass.ticks.resize(w.windows);
+            for (auto& tick : pass.ticks) tick.reserve(w.max_frames);
+            pass.now_ns.assign(w.windows, 0);
+        }
+        for (const auto& pname : ordered) {
+            for (const auto& [stage, workload] : rows) {
+                // Only one pipeline is alive at a time.
+                auto pipe = bench::make_pipeline_by_name(pname);
+                pipe->init_with_table(w.table());
+                pipe->process_batch(w.priming);
+                const double active = compute_active_fraction(*pipe, n);
+                w.reset();
+
+                constexpr uint64_t kTimeout = bench::kTraceFusionTimeoutNs;
+                uint64_t pending_now = 0;
+                bool pending = false;
+                // Stages that follow the timed one run untimed before the next window.
+                auto finish = [&] {
+                    if (!pending) return;
+                    if (stage == ScaleStage::Ingest) pipe->run_fusion_tick(pending_now, kTimeout);
+                    pipe->run_branch_heavy_tick(pending_now);
+                    pending = false;
+                };
+                auto before = [&](uint32_t iter) {
+                    finish();
+                    if (unit_pass) {
+                        for (std::size_t i = 0; i < w.windows; ++i) {
+                            w.fill(iter * wps + i, warmup, start, pass.ticks[i], pass.now_ns[i]);
+                        }
+                        return;
+                    }
+                    w.fill(iter, warmup, start, buffer, now_ns);
+                    if (stage == ScaleStage::Fusion || stage == ScaleStage::Branch) pipe->process_batch(buffer);
+                    if (stage == ScaleStage::Branch) pipe->run_fusion_tick(now_ns, kTimeout);
+                };
+                auto timed = [&](uint32_t) {
+                    switch (stage) {
+                        case ScaleStage::Hybrid:
+                            if (unit_pass) bench::run_replay_pass(*pipe, pass);
+                            else bench::run_replay_tick(*pipe, buffer, now_ns);
+                            return;
+                        case ScaleStage::Ingest: pipe->process_batch(buffer); break;
+                        case ScaleStage::Fusion: pipe->run_fusion_tick(now_ns, kTimeout); break;
+                        case ScaleStage::Branch: pipe->run_branch_heavy_tick(now_ns); return;
+                    }
+                    pending_now = now_ns;
+                    pending = true;
+                };
+
+                bench::MeasureOptions opts;
+                opts.warmup_iters      = warmup_iters;
+                opts.samples           = samples;
+                opts.allow_batching    = false;
+                opts.timer_overhead_ns = ctx.timer_overhead_ns;
+                opts.read_allocs       = &read_global_allocs;
+                const auto st = bench::measure_workload(before, timed, opts);
+                finish();
+
+                const uint64_t hash = bench::pipeline_state_hash(*pipe, n);
+                if (have_hash && hash != expected_hash) {
+                    std::fprintf(stderr, "[FAIL] final state differs: %s %s\n", pipe->name(), workload);
+                    return 1;
+                }
+                expected_hash = hash;
+                have_hash = true;
+
+                const double per_window = st.p50_ns / static_cast<double>(wps);
+                std::ostringstream row;
+                write_csv_row(row, cfg.run_id, ctx.env_valid, pipe->name(), pipe->display_name(), workload,
+                              stage == ScaleStage::Hybrid ? "ingest+fusion+branch"
+                              : stage == ScaleStage::Ingest ? "ingest"
+                              : stage == ScaleStage::Fusion ? "fusion" : "branch",
+                              w.table().mode(), w.traffic, n, w.frames, active, 0, 0, false, st, hash);
+                std::string line = row.str();
+                line.pop_back();
+                out << line << ',' << w.origin << ',' << w.order << ',' << replicas << ','
+                    << (unit_pass ? "pass" : "window") << ',' << wps << ',' << std::fixed << std::setprecision(2)
+                    << per_window << ',' << start << ',' << std::setprecision(4) << bf.high_frac << ','
+                    << bf.low_frac << ',' << bf.mid_frac << ',' << bf.spike_frac << ',' << bf.stale_frac << '\n';
+                std::fprintf(stderr, "  %-20s %-16s p50 %11.0f ns, per window %11.1f ns, steady_allocs %llu\n",
+                             pipe->name(), workload, st.p50_ns, per_window,
+                             static_cast<unsigned long long>(st.steady_allocs));
+                record_footprint_once(ctx, *pipe);
+            }
+        }
+
+        conditions_json << (c ? ",\n      " : "\n      ") << "{\"workload_origin\": \"" << w.origin
+                        << "\", \"window_order\": \"" << w.order << "\", \"frames_per_window\": " << w.frames
+                        << ", \"samples\": " << samples << ", \"warmup_windows\": " << warmup
+                        << ", \"start_window\": " << start << ", \"observed_windows\": " << observed
+                        << ", \"ascending_share\": " << access.ascending_share
+                        << ", \"mean_index_step\": " << access.mean_index_step
+                        << ", \"lookup_misses\": " << check.misses
+                        << ", \"out_of_range\": " << check.out_of_range;
+        if (w.origin == "sim_replicated") {
+            conditions_json << ", \"label\": \"multiplexed, not simulated\", \"copies_sharing_shift\": "
+                            << w.trace->copies_sharing_shift();
+        } else if (w.origin == "sim_single") {
+            conditions_json << ", \"trace_sha256\": \"" << bench::sha256_file_hex(cfg.single_trace_path) << "\"";
+        } else {
+            conditions_json << ", \"matching\": \"same CAN IDs, periods, tick and window count as the replicated "
+                               "trace; frames per window = replicated mean; default scale and offset\"";
+        }
+        conditions_json << "}";
+    }
+    conditions_json << "\n    ]";
+
+    if (!meta_path.empty()) {
+        bench::TraceMetadata trace;
+        trace.trace_path        = cfg.trace_path;
+        trace.trace_sha256      = bench::sha256_file_hex(cfg.trace_path);
+        trace.signals_path      = cfg.signals_path;
+        trace.frame_count       = trace_frames;
+        trace.duration_s        = trace_duration_s;
+        trace.signal_count      = base.size();
+        trace.ticks_per_pass    = windows_per_pass;
+        trace.window_ns         = bench::kTraceWindowNs;
+        trace.fusion_timeout_ns = bench::kTraceFusionTimeoutNs;
+        trace.conditions_json   = conditions_json.str();
+        bench::write_metadata_json(meta_path, cfg.mode, cfg.raw_cli, ctx.timer_overhead_ns,
+                                   ctx.recorded_pipeline_order, ctx.last_signal_table_bytes, ctx.footprints,
+                                   ctx.branch_summaries, nullptr, &env_check, &trace);
+    }
+    return 0;
+}
+
 void print_runtime_estimate() {
     std::cout << "=== Hardened Benchmark Runtime Estimate (Zen 3, single pinned core) ===\n"
               << "1) N x F Regime Map (10 N x 5 F = 50 cells, 4 pipelines + lookup_only, 1000 samples):\n"
@@ -1242,6 +1575,12 @@ CliConfig parse_args(int argc, char** argv) {
         else if (arg == "--signals")         cfg.signals_path = need_val(arg);
         else if (arg == "--frames-per-tick") cfg.frames_per_tick = static_cast<uint32_t>(std::stoul(need_val(arg)));
         else if (arg == "--warmup-passes")   cfg.warmup_passes = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--replicas")        cfg.replicas = static_cast<uint32_t>(std::stoul(need_val(arg)));
+        else if (arg == "--conditions")      cfg.conditions_arg = need_val(arg);
+        else if (arg == "--single-trace")    cfg.single_trace_path = need_val(arg);
+        else if (arg == "--start-window")    cfg.start_window = std::stoull(need_val(arg));
+        else if (arg == "--warmup-windows")  cfg.warmup_windows = std::stoull(need_val(arg));
+        else if (arg == "--scale-samples")   cfg.scale_samples = static_cast<uint32_t>(std::stoul(need_val(arg)));
         else if (arg == "--single") {
             cfg.mode = "single";
             if (i + 4 < argc) {
@@ -1255,6 +1594,8 @@ CliConfig parse_args(int argc, char** argv) {
                       << "  --legacy [--stress | --single PIPE WL N F]\n"
                       << "  --mode <all|regime|tail|churn|churn_low|branch|cold|bridge|headroom|hybrid_breakdown|heap_bimodality|vehicle_scale|pmu_roi|single|estimate|trace_replay>\n"
                       << "  trace_replay: --trace <candump> [--signals <yaml>] [--frames-per-tick <n>] [--warmup-passes <n>]\n"
+                      << "  trace_scale: --trace <clean candump> [--replicas <R>] [--conditions <csv>] [--start-window <n>]\n"
+                      << "               [--warmup-windows <n>] [--scale-samples <n>] [--single-trace <candump>]\n"
                       << "  --mapping <dense|sparse|both>  --traffic <periodic|natural>\n"
                       << "  --pipelines <csv>  --order-seed <u64>  --run-id <u32>\n"
                       << "  --samples <u32>  --regime-samples <u32>  --headroom-pct <pct>  --heap-state <fresh|aged|both>\n"
@@ -1344,6 +1685,15 @@ int main(int argc, char** argv) {
     ctx.env_valid = env_check.ok;
     if (cfg.cold_cache || cfg.mode == "cold") {
         ctx.flusher = std::make_unique<bench::ColdCacheFlusher>(64ULL * 1024ULL * 1024ULL);
+    }
+
+    if (cfg.mode == "trace_scale") {  // writes its own, longer header
+        try {
+            return run_trace_scale(cfg, ctx, *out, meta_path, env_check);
+        } catch (const std::exception& e) {
+            std::cerr << "trace_scale: " << e.what() << "\n";
+            return 1;
+        }
     }
 
     *out << kHardenedHeader;

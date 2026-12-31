@@ -349,7 +349,9 @@ void write_metadata_json(
         ofs << "    \"frames_per_tick\": " << trace->frames_per_tick << ",\n";
         ofs << "    \"window_ns\": " << trace->window_ns << ",\n";
         ofs << "    \"fusion_timeout_ns\": " << trace->fusion_timeout_ns << ",\n";
-        ofs << "    \"warmup_passes\": " << trace->warmup_passes << "\n";
+        ofs << "    \"warmup_passes\": " << trace->warmup_passes;
+        if (!trace->conditions_json.empty()) ofs << ",\n    \"conditions\": " << trace->conditions_json;
+        ofs << "\n";
         ofs << "  }";
     }
 

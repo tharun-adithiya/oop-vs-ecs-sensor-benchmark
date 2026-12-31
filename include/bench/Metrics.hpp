@@ -117,6 +117,7 @@ struct TraceMetadata {
     uint64_t    window_ns         = 0;
     uint64_t    fusion_timeout_ns = 0;
     uint32_t    warmup_passes     = 0;
+    std::string conditions_json;          // trace_scale: JSON array, one object per condition
 };
 
 /// Writes extended experiment metadata JSON sidecar.
