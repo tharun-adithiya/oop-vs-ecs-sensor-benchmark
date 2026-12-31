@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Record one 60 s trace: sim/record_trace.sh <out.candump>
+# Record one 60 s trace: sim/record_trace.sh [--no-faults] <out.candump>
 # Needs the recorder: see the build line in sim/CMakeLists.txt.
 set -eu
-[ $# -eq 1 ] || { echo "usage: $0 <out.candump>" >&2; exit 2; }
+FAULTS=()
+if [ "${1:-}" = --no-faults ]; then FAULTS=(--no-faults); shift; fi
+[ $# -eq 1 ] || { echo "usage: $0 [--no-faults] <out.candump>" >&2; exit 2; }
 SIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(realpath -m "$1")"
 export SIM_LOG_DIR="${SIM_LOG_DIR:-/tmp/slb_sim}"
@@ -18,7 +20,7 @@ for i in range(int(p.DURATION_S * 1000) // p.CMD_PERIOD_MS):
 PY
 
 rm -f "$OUT.tmp"
-"$SIM_DIR/run_scenario.sh" "$SIM_DIR/build/trace_recorder" "$SIM_DIR/../config/signals_ego.yaml" "$SIM_LOG_DIR/commands.txt" "$OUT.tmp"
+"$SIM_DIR/run_scenario.sh" "$SIM_DIR/build/trace_recorder" "$SIM_DIR/../config/signals_ego.yaml" "$SIM_LOG_DIR/commands.txt" "$OUT.tmp" "${FAULTS[@]}"
 tail -5 "$SIM_LOG_DIR/client.log"
 [ -s "$OUT.tmp" ] || { echo "no trace written, see $SIM_LOG_DIR" >&2; exit 1; }
 mv "$OUT.tmp" "$OUT"

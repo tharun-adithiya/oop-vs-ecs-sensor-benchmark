@@ -1,6 +1,8 @@
 // Records the ego scenario as a candump trace.
 //
-//   trace_recorder <signals.yaml> <commands.txt> <out.candump>
+//   trace_recorder <signals.yaml> <commands.txt> <out.candump> [--no-faults]
+//
+// --no-faults ignores the 'injected' section of the signal table.
 //
 // Each signal is sampled at T = phase + n * period (scenario time) from the latest
 // message stamped at or before T. A sample is computed only once the clock is past
@@ -111,10 +113,11 @@ int64_t seconds_to_ns(double s) { return std::llround(s * 1e9); }
 
 class Recorder : public rclcpp::Node {
 public:
-    Recorder(const std::string& signals, const std::string& commands, std::string out)
+    Recorder(const std::string& signals, const std::string& commands, std::string out, bool no_faults)
         : Node("trace_recorder"), out_(std::move(out)) {
         load_scenario(commands);
         load_signals(signals);
+        if (no_faults) faults_.clear();
         const auto qos = rclcpp::QoS(rclcpp::KeepLast(20000)).reliable();
         clock_sub_ = create_subscription<rosgraph_msgs::msg::Clock>("/clock", qos,
             [this](const rosgraph_msgs::msg::Clock& m) { clock_ = scenario_time(m.clock); advance(); });
@@ -373,12 +376,13 @@ private:
 
 int main(int argc, char** argv) {
     const auto args = rclcpp::init_and_remove_ros_arguments(argc, argv);
-    if (args.size() != 4) {
-        std::fprintf(stderr, "usage: trace_recorder <signals.yaml> <commands.txt> <out.candump>\n");
+    const bool no_faults = args.size() == 5 && args[4] == "--no-faults";
+    if (args.size() != 4 && !no_faults) {
+        std::fprintf(stderr, "usage: trace_recorder <signals.yaml> <commands.txt> <out.candump> [--no-faults]\n");
         return 2;
     }
     try {
-        auto node = std::make_shared<Recorder>(args[1], args[2], args[3]);
+        auto node = std::make_shared<Recorder>(args[1], args[2], args[3], no_faults);
         rclcpp::executors::SingleThreadedExecutor executor;
         executor.add_node(node);
         while (rclcpp::ok() && !node->finished()) executor.spin_once(std::chrono::milliseconds(500));
