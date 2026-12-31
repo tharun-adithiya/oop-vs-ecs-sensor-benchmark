@@ -6,6 +6,8 @@
 // message stamped at or before T. A sample is computed only once the clock is past
 // T plus one publish period and every stream has delivered a message stamped after T,
 // so the order in which messages arrive cannot change the result.
+#include "bench/SignalCodec.hpp"
+
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
@@ -305,11 +307,11 @@ private:
     void sample(int64_t t) {
         for (const Signal& s : signals_) {
             if (t < s.phase || (t - s.phase) % s.period != 0) continue;
-            const double steps = std::round((s.value(t) - s.offset) / s.scale);
-            if (!std::isfinite(steps)) throw std::runtime_error("not a number: " + s.name);
-            const double clamped = std::clamp(steps, 0.0, 65534.0);  // 0xFFFF is reserved for the injected fault
-            if (clamped != steps) ++clamped_;
-            uint16_t raw = static_cast<uint16_t>(clamped);
+            const double value = s.value(t);
+            if (!std::isfinite(value)) throw std::runtime_error("not a number: " + s.name);
+            bool clamped = false;
+            uint16_t raw = bench::encode_raw(value, s.scale, s.offset, &clamped);
+            if (clamped) ++clamped_;
             bool drop = false;
             for (const Fault& f : faults_) {
                 if (f.signal != s.name) continue;
@@ -335,8 +337,9 @@ private:
         std::FILE* f = std::fopen(out_.c_str(), "w");
         if (!f) throw std::runtime_error("cannot write " + out_);
         for (const Frame& r : frames_) {
-            std::fprintf(f, "(%lld.%06lld) vcan0 %03X#%02X%02X000000000000\n", static_cast<long long>(r.t_us / 1'000'000),
-                         static_cast<long long>(r.t_us % 1'000'000), r.can_id, r.raw & 0xFFu, r.raw >> 8);
+            char line[64];
+            bench::format_candump_line(line, sizeof(line), r.t_us, r.can_id, r.raw);
+            std::fputs(line, f);
         }
         if (std::fclose(f) != 0) throw std::runtime_error("error while writing " + out_);
         std::printf("wrote %zu frames to %s, no stream gaps, %d values clamped, %d frames dropped by injection\n",

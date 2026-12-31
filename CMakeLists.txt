@@ -117,6 +117,13 @@ if(BUILD_TESTING)
     add_test(NAME layout_report_check COMMAND test_layout_report)
     set_tests_properties(layout_report_check PROPERTIES LABELS "correctness")
 
+    add_executable(test_trace_codec tests/test_trace_codec.cpp)
+    target_link_libraries(test_trace_codec PRIVATE sensor_core)
+    target_compile_definitions(test_trace_codec PRIVATE BENCH_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(test_trace_codec PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME trace_codec_check COMMAND test_trace_codec)
+    set_tests_properties(trace_codec_check PROPERTIES LABELS "correctness")
+
     add_test(
         NAME quick_perf_smoke
         COMMAND sensor_bench --quick --mode regime --out ${CMAKE_CURRENT_BINARY_DIR}/quick_smoke.csv
