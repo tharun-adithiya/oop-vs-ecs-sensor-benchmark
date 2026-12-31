@@ -1,6 +1,7 @@
 # CMake & Build Artifacts
 build/
 build-*/
+sim/build/
 cmake-build-*/
 data/
 data-*/
